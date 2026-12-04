@@ -213,6 +213,26 @@ The current phase is defined by the most recent `phase` event below.
 - Follow-up:
   - Step 3: cost function implementation
 ```
+## [2026-12-04T10:27:18+0000] checkpoint | Step 3: cost function module
+
+- Phase: 2
+- Commit hash: e0567e3
+- Changes: cost function module with token estimation (char/4 approx), node cost computation (token_cost * slope_multiplier), and path prioritization (flat/uphill cost multipliers), path_cost() for file preprocessing, infer_triggers() re-exported
+- New file: scripts/cost_function.py
+- Follow-up:
+  - Step 4: final report generation
+```
+## [2026-12-04T10:35:03+0000] checkpoint | Step 4: promotion skill
+
+- Phase: 2
+- Commit hash: pending
+- Changes: skills/promote/SKILL.md with repeat_count threshold and ground-truth verification; skills/promote/thresholds.yaml with minimum_repeat_count=3 and phase gates; wiki/SCHEMA.md with observation front-matter schema; scripts/check_wiki_schema.py stdlib validator; tests/test_check_wiki_schema.py with 7 tests (1 valid + 2 invalid fixtures); lint-wiki/SKILL.md updated with schema validation check F
+- New files: scripts/check_wiki_schema.py, wiki/SCHEMA.md, skills/promote/SKILL.md, skills/promote/thresholds.yaml
+- Tests: 7/7 passing (schema checker accepts valid, rejects invalid)
+- Checkpoint tag: checkpoint/step4
+- Follow-up:
+  - Step 5: safe graph merge (blocked on D1/D2/D3)
+```
 
 ## Baseline
 

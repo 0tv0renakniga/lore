@@ -43,7 +43,8 @@ As needed:
 - actual code under `src/`;
 - tests and test results;
 - `git log`, `git show`, `git blame`, and commit history;
-- conventions and skills referenced by graph nodes.
+- conventions and skills referenced by graph nodes;
+- `scripts/check_wiki_schema.py` for front-matter validation.
 
 ## Hard Rules
 
@@ -126,6 +127,27 @@ Evaluate configured phase gates:
 - stability of core conventions;
 - coverage of touched domains by verified knowledge.
 
+### F. Front-Matter Schema Validation
+
+Validate that every page in `wiki/pages/observations/` conforms to the
+front-matter schema defined in `wiki/SCHEMA.md`. Use:
+
+```bash
+python scripts/check_wiki_schema.py <wiki_root>
+```
+
+Record:
+
+- pages with missing or invalid front matter;
+- violations of required fields (`title`, `repeat_count`, `first_seen`,
+  `last_seen`, `evidence`, `scope`, `status`);
+- pages where `scope: behavioral` has `repeat_count < minimum_repeat_count`
+  from `skills/promote/thresholds.yaml`;
+- pages promoted to `verified` without `status: verified` and complete evidence.
+
+Flag these as repair needed; do not auto-fix. Record the count of schema
+defects in the lint log output.
+
 ## Procedure
 
 ### 1. Load Thresholds and Establish Scope
@@ -194,7 +216,15 @@ If configured demotion thresholds are breached:
 5. append an incident entry to `wiki/log.md`;
 6. require a fresh evidence window before re-promotion.
 
-### 7. Log the Lint Result
+### 7. Run Front-Matter Schema Validation
+
+Run `python scripts/check_wiki_schema.py <wiki_root>` and record:
+
+- number of valid observation pages;
+- number of pages with schema defects;
+- list of specific defects by page name.
+
+### 8. Log the Lint Result
 
 Append:
 
@@ -208,6 +238,7 @@ Append:
 - Contradicted: <count>
 - Inconclusive/unverifiable: <count>
 - Stale claims: <count>
+- Schema defects: <count>
 - Demotion triggered: yes | no
 - Required follow-up:
   - <item>
@@ -223,3 +254,8 @@ A lint pass produces:
 - a logged phase-safety decision;
 - either permission to continue, a request for `help-me`, or a rollback and
   phase-demoted recovery path.
+
+Lint also produces a schema validation report listing all observation pages
+that fail front-matter validation, with specific defect descriptions.
+```
+

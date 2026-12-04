@@ -1,0 +1,20 @@
+# Promotion thresholds for observation -> convention/skill promotion
+
+# Minimum repeat_count required for promotion consideration
+minimum_repeat_count: 3
+
+# Repeat count required for Phase 1 -> Phase 2 gate
+phase1_to_2_repeats: 5
+
+# Repeat count required for Phase 2 -> Phase 3 gate
+phase2_to_3_repeats: 8
+
+# Failure thresholds that trigger demotion or halt
+#: test failure rate (percentage) that triggers a blocking halt
+test_failure_rate_halt: 20
+
+#: new contradiction rate per iteration that triggers investigation
+new_contradiction_halt: 2
+
+#: promotion re-verify failure rate that triggers halt
+promotion_reverify_halt: 3
