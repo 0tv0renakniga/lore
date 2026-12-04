@@ -46,3 +46,13 @@ agent_command: "stub"
 
 # Hard wall-clock limit for one agent iteration, in seconds.
 iteration_timeout_seconds: 1800
+
+# Paths no task may write to in any phase, regardless of its `scope`, unless
+# the task declares an explicit `allow_write: [paths]` override.
+protected_paths:
+  - test_codebase_clones/
+  - src/
+  - scripts/
+  - conventions/core/
+  - CLAUDE.md
+  - loop_thresholds.yaml

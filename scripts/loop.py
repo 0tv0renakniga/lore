@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -86,12 +88,30 @@ def normalize_agent_command(command: str | list[str] | tuple[str, ...]) -> list[
     return shlex.split(str(command))
 
 
-# Paths a loop iteration may modify. A task's own scope is allowed in addition.
-ALLOWED_PREFIXES = ("wiki/", "graph/", "tasks/", "prompts/")
+# Write allowlists. Read-only tasks may only change wiki/, graph/, and the
+# queue itself; writable tasks also get tasks/, prompts/, and their scope.
+READ_ONLY_WRITE_PREFIXES = ("wiki/", "graph/")
+WRITABLE_WRITE_PREFIXES = ("wiki/", "graph/", "tasks/", "prompts/")
+READ_ONLY_QUEUE_PATH = "tasks/queue.yaml"
+
+
+def normalize_path(path: str) -> str:
+    """Normalize a repo-relative path for prefix comparisons."""
+    candidate = str(path).strip().strip('"')
+    while candidate.startswith("./"):
+        candidate = candidate[2:]
+    return candidate
+
+
+def path_matches(path: str, prefix: str) -> bool:
+    """Return True when ``path`` equals ``prefix`` or is under it."""
+    candidate = normalize_path(path)
+    anchor = normalize_path(prefix).rstrip("/")
+    return candidate == anchor or candidate.startswith(anchor + "/")
 
 
 def git_changed_files(cwd: str | Path = REPO_ROOT) -> list[str]:
-    """Return tracked-modified, staged, and untracked paths in ``cwd``."""
+    """Return changed paths, including both sides of a rename."""
     result = subprocess.run(
         ["git", "status", "--porcelain", "-uall"],
         cwd=str(cwd),
@@ -107,35 +127,57 @@ def git_changed_files(cwd: str | Path = REPO_ROOT) -> list[str]:
             continue
         path = line[3:]
         if " -> " in path:
-            path = path.split(" -> ", 1)[1]
+            source, target = path.split(" -> ", 1)
+            paths.extend(
+                part.strip().strip('"') for part in (source, target) if part.strip()
+            )
+            continue
         path = path.strip().strip('"')
         if path:
             paths.append(path)
     return paths
 
 
-def is_allowed_path(path: str, task_scope: str = "") -> bool:
-    """Return True when ``path`` is inside an allowlisted prefix or task scope."""
-    candidate = path.strip().strip('"')
-    if candidate.startswith("./"):
-        candidate = candidate[2:]
-    prefixes = list(ALLOWED_PREFIXES)
-    if task_scope:
-        prefixes.append(task_scope.strip().rstrip("/") + "/")
-    for prefix in prefixes:
-        if candidate == prefix.rstrip("/") or candidate.startswith(prefix):
+def task_write_context(task: dict, thresholds: dict) -> dict:
+    """Return the write policy derived from one task and the thresholds."""
+    return {
+        "read_only": bool(task.get("read_only", False)),
+        "protected": [str(p) for p in thresholds.get("protected_paths", [])],
+        "allow_write": [str(p) for p in (task.get("allow_write") or [])],
+        "scope": str(task.get("scope", "")).strip(),
+    }
+
+
+def path_write_allowed(path: str, task: dict, thresholds: dict) -> bool:
+    """Single source of truth for whether an iteration may write ``path``.
+
+    Order: an explicit ``allow_write`` override wins, then ``protected_paths``
+    always block, then the task's read-only/writable allowlist applies.
+    """
+    context = task_write_context(task, thresholds)
+    candidate = normalize_path(path)
+    if any(path_matches(candidate, p) for p in context["allow_write"]):
+        return True
+    if any(path_matches(candidate, p) for p in context["protected"]):
+        return False
+    if context["read_only"]:
+        if candidate == READ_ONLY_QUEUE_PATH:
             return True
-    return False
+        return any(path_matches(candidate, p) for p in READ_ONLY_WRITE_PREFIXES)
+    prefixes = list(WRITABLE_WRITE_PREFIXES)
+    if context["scope"]:
+        prefixes.append(context["scope"])
+    return any(path_matches(candidate, p) for p in prefixes)
 
 
 def forbidden_dirty_files(
-    task_scope: str = "", cwd: str | Path = REPO_ROOT
+    task: dict, thresholds: dict, cwd: str | Path = REPO_ROOT
 ) -> list[str]:
-    """Return changed paths outside the checkpoint allowlist."""
+    """Return changed paths outside the task's write allowlist."""
     return [
         path
         for path in git_changed_files(cwd)
-        if not is_allowed_path(path, task_scope)
+        if not path_write_allowed(path, task, thresholds)
     ]
 
 
@@ -152,12 +194,12 @@ def current_head(cwd: str | Path = REPO_ROOT) -> str:
 
 
 def changed_paths_since(sha: str, cwd: str | Path = REPO_ROOT) -> list[str]:
-    """Return paths changed since ``sha``, including untracked files."""
+    """Return paths changed since ``sha``, including both rename sides."""
     if not sha:
         return git_changed_files(cwd)
     paths: set[str] = set()
     diff = subprocess.run(
-        ["git", "diff", "--name-only", sha],
+        ["git", "diff", "--name-only", "--no-renames", sha],
         cwd=str(cwd),
         capture_output=True,
         text=True,
@@ -178,13 +220,16 @@ def changed_paths_since(sha: str, cwd: str | Path = REPO_ROOT) -> list[str]:
 
 
 def forbidden_paths_since(
-    sha: str, task_scope: str = "", cwd: str | Path = REPO_ROOT
+    sha: str,
+    task: dict,
+    thresholds: dict,
+    cwd: str | Path = REPO_ROOT,
 ) -> list[str]:
-    """Return paths changed since ``sha`` that the iteration may not touch."""
+    """Return paths changed since ``sha`` that the task may not write."""
     return [
         path
         for path in changed_paths_since(sha, cwd)
-        if not is_allowed_path(path, task_scope)
+        if not path_write_allowed(path, task, thresholds)
     ]
 
 
@@ -396,23 +441,31 @@ def run_agent(
         print("agent command is empty", file=sys.stderr)
         return 127
     try:
-        result = subprocess.run(
+        process = subprocess.Popen(
             tokens,
             cwd=str(cwd),
-            check=False,
             shell=False,
-            timeout=timeout,
+            start_new_session=True,
         )
-    except subprocess.TimeoutExpired:
-        print(
-            f"agent timed out after {timeout} second(s); failing closed",
-            file=sys.stderr,
-        )
-        return 124
     except FileNotFoundError as error:
         print(f"agent command not found: {error}", file=sys.stderr)
         return 127
-    return result.returncode
+
+    try:
+        return_code = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+        print(
+            f"agent timed out after {timeout} second(s); process group killed; "
+            "failing closed",
+            file=sys.stderr,
+        )
+        return 124
+    return return_code
 
 
 def create_checkpoint(iteration: int, cwd: str | Path = REPO_ROOT) -> bool:
@@ -582,20 +635,18 @@ def main(argv: list[str] | None = None) -> int:
     template_path = Path(args.prompt_template)
     template = template_path.read_text(encoding="utf-8")
 
-    first_task = select_task(load_tasks(args.tasks))
-    first_scope = str(first_task.get("scope", "")) if first_task else ""
-    dirty = forbidden_dirty_files(first_scope, repo_root)
+    first_task = select_task(load_tasks(args.tasks)) or {}
+    dirty = forbidden_dirty_files(first_task, thresholds, repo_root)
     if dirty:
         print(
-            "REFUSING TO START: uncommitted changes outside the checkpoint "
-            f"allowlist ({', '.join(ALLOWED_PREFIXES)}):",
+            "REFUSING TO START: uncommitted changes outside the task's write "
+            "allowlist (protected paths and read-only task rules apply):",
             file=sys.stderr,
         )
         for path in dirty:
             print(f"  - {path}", file=sys.stderr)
         print(
-            "Commit or revert these files, or add the task scope, before "
-            "running the loop.",
+            "Commit or revert these files before running the loop.",
             file=sys.stderr,
         )
         return 3
@@ -656,9 +707,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 result = {"missing_result": True}
 
-        forbidden = forbidden_paths_since(
-            pre_sha, str(task.get("scope", "")), repo_root
-        )
+        forbidden = forbidden_paths_since(pre_sha, task, thresholds, repo_root)
         if forbidden:
             print(
                 "forbidden paths modified by the iteration: "

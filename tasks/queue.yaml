@@ -4,8 +4,12 @@
 #   id:               stable identifier (T001, T002, ...)
 #   title:            one-line description
 #   intent_keywords:  words passed to scripts/navigate_graph.py --intent
-#   scope:            path(s) the task may read
-#   read_only:        true = no source edits; false = edits allowed by scope
+#   scope:            path(s) the task may read; only writable tasks may write here
+#   read_only:        true = writes limited to wiki/, graph/, tasks/queue.yaml
+#   allow_write:      optional explicit override for loop_thresholds.yaml
+#                     protected_paths (never set on read-only tasks)
+#   required_page_glob: optional page glob the verification step must satisfy
+#   required_symbols:   optional symbols the page must cite
 #   status:           pending | done | blocked
 #   acceptance:       human-readable completion criteria
 

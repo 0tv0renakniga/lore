@@ -424,3 +424,15 @@ The current phase is defined by the most recent `phase` event below.
 - Tests: 69 passing; regeneration is idempotent (two runs leave `git status --short` empty)
 - Launcher remains the intentional stub; the proposed `opencode run --file` list is commented in `loop_thresholds.yaml`
 - First-iteration runbook: `docs/first_run.md`
+
+## [2026-12-04T15:00:00Z] loop | protected paths and read-only enforcement
+
+- Phase: 1
+- Added `protected_paths` to `loop_thresholds.yaml`: `test_codebase_clones/`, `src/`, `scripts/`, `conventions/core/`, `CLAUDE.md`, `loop_thresholds.yaml`
+- Protected paths block every task regardless of `scope`; only an explicit task `allow_write` overrides them
+- Read-only tasks may write only `wiki/`, `graph/`, and `tasks/queue.yaml`; their scope is read access only
+- Writable tasks may write `wiki/`, `graph/`, `tasks/`, `prompts/`, and their scope
+- One function (`path_write_allowed`) now drives pre-run dirty checks and post-iteration checks
+- Renames are checked on both the source and destination path (`git status` and `git diff --no-renames`)
+- Timeout now kills the whole process group (`start_new_session=True` + `os.killpg`), with a grandchild test
+- Tests: table-driven policy test, rename-out-of-protected test, and an AE8 source-edit halt test

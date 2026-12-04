@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -20,14 +22,15 @@ from scripts.loop import (  # noqa: E402
     evaluate_result,
     forbidden_dirty_files,
     forbidden_paths_since,
-    is_allowed_path,
     load_tasks,
     main,
     normalize_agent_command,
+    path_write_allowed,
     render_prompt,
     run_agent,
     select_task,
     task_status_from_result,
+    task_write_context,
     update_task_status,
 )
 
@@ -39,6 +42,14 @@ THRESHOLDS = {
     "new_contradiction_halt": 2,
     "promotion_reverify_halt": 3,
     "agent_command": "stub",
+    "protected_paths": [
+        "test_codebase_clones/",
+        "src/",
+        "scripts/",
+        "conventions/core/",
+        "CLAUDE.md",
+        "loop_thresholds.yaml",
+    ],
 }
 
 QUEUE_TEMPLATE = """\
@@ -417,13 +428,72 @@ def test_normalize_agent_command_accepts_list_and_string():
     assert normalize_agent_command("python -m opencode") == ["python", "-m", "opencode"]
 
 
-def test_is_allowed_path_uses_prefixes_and_task_scope():
-    assert is_allowed_path("wiki/pages/a.md")
-    assert is_allowed_path("graph/nodes.yaml")
-    assert is_allowed_path("tasks/queue.yaml")
-    assert is_allowed_path("AE8/a.c", "AE8")
-    assert not is_allowed_path("scripts/loop.py")
-    assert not is_allowed_path("src/evil.py")
+def test_path_write_policy_table():
+    read_only = {
+        "id": "T001",
+        "scope": "test_codebase_clones/LANLGeoMag/AE8",
+        "read_only": True,
+    }
+    writable = {
+        "id": "T009",
+        "scope": "docs",
+        "read_only": False,
+    }
+    cases = [
+        # (task, path, expected_allowed)
+        (read_only, "test_codebase_clones/LANLGeoMag/AE8/Lgm_AE8_AP8.c", False),
+        (read_only, "wiki/pages/observations/ae8.md", True),
+        (read_only, "graph/nodes.yaml", True),
+        (read_only, "tasks/queue.yaml", True),
+        (read_only, "tasks/other.yaml", False),
+        (read_only, "prompts/iteration.md", False),
+        (writable, "docs/report.md", True),
+        (writable, "scripts/loop.py", False),
+        (writable, "src/evil.py", False),
+        (writable, "conventions/core/invariants.md", False),
+        (writable, "CLAUDE.md", False),
+        (writable, "loop_thresholds.yaml", False),
+        (writable, "tasks/queue.yaml", True),
+        (writable, "prompts/iteration.md", True),
+        (
+            {
+                "id": "T011",
+                "scope": "test_codebase_clones/LANLGeoMag/AE8",
+                "read_only": False,
+            },
+            "test_codebase_clones/LANLGeoMag/AE8/Lgm_AE8_AP8.c",
+            False,
+        ),
+    ]
+    for task, path, expected in cases:
+        assert path_write_allowed(path, task, THRESHOLDS) is expected, (task["id"], path)
+
+
+def test_allow_write_overrides_protected_paths():
+    task = {
+        "id": "T010",
+        "scope": "docs",
+        "read_only": False,
+        "allow_write": ["scripts/allowed.py"],
+    }
+    assert path_write_allowed("scripts/allowed.py", task, THRESHOLDS)
+    assert not path_write_allowed("scripts/other.py", task, THRESHOLDS)
+
+
+def test_rename_out_of_protected_path_is_forbidden(tmp_path):
+    repo = tmp_path / "repo"
+    init_git_repo(repo)
+    (repo / "scripts").mkdir()
+    (repo / "scripts" / "keep.py").write_text("x\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "init")
+    head = current_head(repo)
+    (repo / "scripts" / "keep.py").rename(repo / "keep.py")
+    task = {"id": "T001", "scope": "", "read_only": True}
+    assert forbidden_paths_since(head, task, THRESHOLDS, repo) == [
+        "keep.py",
+        "scripts/keep.py",
+    ]
 
 
 def test_forbidden_dirty_files_names_outside_allowlist(tmp_path):
@@ -433,7 +503,8 @@ def test_forbidden_dirty_files_names_outside_allowlist(tmp_path):
     (repo / "wiki").mkdir()
     (repo / "scripts" / "evil.py").write_text("x\n", encoding="utf-8")
     (repo / "wiki" / "page.md").write_text("ok\n", encoding="utf-8")
-    assert forbidden_dirty_files("", repo) == ["scripts/evil.py"]
+    task = {"id": "T001", "scope": "", "read_only": True}
+    assert forbidden_dirty_files(task, THRESHOLDS, repo) == ["scripts/evil.py"]
 
 
 def test_refuses_to_start_with_forbidden_dirty_file(tmp_path, capsys):
@@ -513,8 +584,58 @@ def test_changed_paths_since_includes_untracked(tmp_path):
     git(repo, "commit", "-qm", "init")
     head = current_head(repo)
     (repo / "new.txt").write_text("b\n", encoding="utf-8")
+    task = {"id": "T001", "scope": "", "read_only": True}
     assert changed_paths_since(head, repo) == ["new.txt"]
-    assert forbidden_paths_since(head, "", repo) == ["new.txt"]
+    assert forbidden_paths_since(head, task, THRESHOLDS, repo) == ["new.txt"]
+
+
+def test_read_only_task_editing_ae8_source_halts(tmp_path):
+    repo, env = make_git_env(tmp_path, phase=1, agent_command="python")
+    state_path, thresholds_path, log_path, questions_path, tasks_path, template_path = env
+
+    thresholds = yaml.safe_load(thresholds_path.read_text(encoding="utf-8"))
+    thresholds["agent_command"] = ["python", "ae8_agent.py", "{prompt_file}", "{iteration}"]
+    write_yaml(thresholds_path, thresholds)
+
+    (repo / "test_codebase_clones" / "LANLGeoMag" / "AE8").mkdir(parents=True)
+    (repo / "test_codebase_clones" / "LANLGeoMag" / "AE8" / "Lgm_AE8_AP8.c").write_text(
+        "original\n", encoding="utf-8"
+    )
+    (repo / "ae8_agent.py").write_text(
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "prompt = Path(sys.argv[1])\n"
+        "iteration = int(sys.argv[2])\n"
+        "(prompt.parent / f'iter-{iteration}-result.json').write_text(json.dumps({\n"
+        "    'test_failure_rate': 0.0, 'new_contradictions': 0,\n"
+        "    'promotion_reverify_failures': 0, 'verified_promotions': 0,\n"
+        "    'summary': 'edited the target', 'status': 'done',\n"
+        "}), encoding='utf-8')\n"
+        "Path('test_codebase_clones/LANLGeoMag/AE8/Lgm_AE8_AP8.c').write_text('edited')\n",
+        encoding="utf-8",
+    )
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "add target and fake agent")
+
+    code = main(
+        [
+            "--max-iterations",
+            "1",
+            "--repo-root",
+            str(repo),
+            "--prompt-dir",
+            str(repo / "wiki" / "iterations"),
+            *env_args(*env),
+        ]
+    )
+    assert code == 1
+    state = yaml.safe_load(state_path.read_text(encoding="utf-8"))
+    assert state["phase"] == 1
+    log = log_path.read_text(encoding="utf-8")
+    assert "forbidden paths modified" in log
+    assert "test_codebase_clones/LANLGeoMag/AE8/Lgm_AE8_AP8.c" in log
+    tasks = {task["id"]: task for task in load_tasks(tasks_path)}
+    assert tasks["T001"]["status"] == "pending"
 
 
 def test_run_agent_timeout_fails_closed(tmp_path):
@@ -527,3 +648,34 @@ def test_run_agent_timeout_fails_closed(tmp_path):
         timeout=0.2,
     )
     assert code == 124
+
+
+def test_run_agent_timeout_kills_grandchild(tmp_path):
+    pid_file = tmp_path / "child.pid"
+    agent = tmp_path / "spawn_agent.py"
+    agent.write_text(
+        "import subprocess, sys, time\n"
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"open({str(pid_file)!r}, 'w').write(str(child.pid))\n"
+        "time.sleep(60)\n",
+        encoding="utf-8",
+    )
+    code = run_agent(
+        ["python", str(agent)],
+        tmp_path / "prompt.md",
+        1,
+        1,
+        cwd=tmp_path,
+        timeout=0.5,
+    )
+    assert code == 124
+    pid = int(pid_file.read_text(encoding="utf-8"))
+    alive = True
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            alive = False
+            break
+        time.sleep(0.02)
+    assert not alive, f"grandchild {pid} survived the process-group kill"
