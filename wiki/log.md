@@ -373,3 +373,15 @@ The current phase is defined by the most recent `phase` event below.
 - Removed external `gitingest` references; the local `utils/qad_gitingest.py --content` produces the dump
 - Made committed test fixture paths repo-relative (removed `/home/scotty/...`)
 - Idempotence: two consecutive runs report `Added: 0`, `Unchanged: 32`, and the second run leaves `git status --short` empty
+
+## [2026-12-04T13:10:00Z] incident | generated-edge test isolation
+
+- Phase before/after: 1 -> 1
+- Trigger: Step 11 idempotence check found `graph/edges.generated.yaml` emptied by the test suite
+- Failed scope: tests
+- Restored checkpoint: `checkpoint/dev-step11`
+- Preserved state: prior log entries retained
+- Root cause: `merge_graph`'s `generated_edges_path` default was bound at definition time, so tests that omitted it wrote the real `graph/edges.generated.yaml` with `edges: []`
+- Fix: resolve the default at call time and add an autouse fixture that points every test at `tmp_path/edges.generated.yaml`
+- Affected paths: `scripts/merge_graph_nodes.py`, `tests/test_merge_graph_nodes.py`, `graph/edges.generated.yaml`
+- Verification: tests leave the real edge file at 9 edges; regeneration restores/keeps 9 edges

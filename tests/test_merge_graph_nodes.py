@@ -14,6 +14,14 @@ import scripts.merge_graph_nodes as merge_module  # noqa: E402
 from scripts.merge_graph_nodes import merge_graph  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def isolate_generated_edges(tmp_path, monkeypatch):
+    """Keep every test's generated edges out of the real graph directory."""
+    monkeypatch.setattr(
+        merge_module, "DEFAULT_GENERATED_EDGES", tmp_path / "edges.generated.yaml"
+    )
+
+
 def immutable_nodes():
     return [
         {

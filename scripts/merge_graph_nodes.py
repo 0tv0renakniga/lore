@@ -236,7 +236,7 @@ def merge_graph(
     nodes_path: str | Path = DEFAULT_NODES,
     source_path: str | Path | None = None,
     edges_path: str | Path = DEFAULT_EDGES,
-    generated_edges_path: str | Path = DEFAULT_GENERATED_EDGES,
+    generated_edges_path: str | Path | None = None,
     generated_snapshot: str | Path | None = None,
     dry_run: bool = False,
     allow_dirty: bool = False,
@@ -249,6 +249,8 @@ def merge_graph(
     """
     nodes_path = Path(nodes_path)
     edges_path = Path(edges_path)
+    if generated_edges_path is None:
+        generated_edges_path = DEFAULT_GENERATED_EDGES
 
     dirty = git_is_dirty([nodes_path, edges_path], cwd=cwd)
     if dirty and not allow_dirty:
