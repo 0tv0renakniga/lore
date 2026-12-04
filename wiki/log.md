@@ -406,3 +406,11 @@ The current phase is defined by the most recent `phase` event below.
 - Post-iteration guard: `git diff --name-only <pre-sha>` plus untracked files; any forbidden path halts and demotes one phase, logs the paths, and leaves the task pending
 - Added `--repo-root` so the guards are testable in a temporary git repository
 - Tests: +7 in `tests/test_loop.py`, including a fake agent that writes `src/evil.py` and proves the halt/demotion
+
+## [2026-12-04T14:00:00Z] docs | first supervised run runbook
+
+- Phase: 1
+- Ran `opencode --help` and `opencode run --help` (v2.3.2); `--file` attaches the rendered prompt
+- Added a commented proposed list launcher next to the active `agent_command: "stub"`; not enabled
+- Added `docs/first_run.md`: preconditions, exact one-iteration command, post-run inspection checklist, and print-only rollback
+- Linked the runbook from `README.md`

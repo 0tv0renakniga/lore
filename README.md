@@ -148,5 +148,5 @@ If a Phase 3 overnight run breaches a failure threshold (test failure rate, new 
 
 ## Status
 
-This repo is in **pilot calibration**. See `docs/codebase_selection_init.md` for pilot-repo selection criteria and `docs/blueprint_init.md` for the full architecture rationale.
+This repo is in **pilot calibration**. See `docs/codebase_selection_init.md` for pilot-repo selection criteria and `docs/blueprint_init.md` for the full architecture rationale. For the first supervised loop run, follow `docs/first_run.md`.
 

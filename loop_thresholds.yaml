@@ -30,6 +30,18 @@ stale_claim_window: 5
 # The value below is the intentional stub. The loop refuses to run outside
 # --dry-run while this stub is set. Replace it with the real launcher, e.g.:
 #   agent_command: "python -m opencode run --file {prompt_file}"
+#
+# Proposed real launcher (verified against `opencode run --help`, v2.3.2).
+# Leave commented until the first supervised iteration; then replace the stub
+# line above with this list. `--file` attaches the rendered prompt; the
+# trailing message tells the agent to follow it. Omit `--auto` for the first
+# supervised run so permission prompts remain visible.
+# agent_command:
+#   - opencode
+#   - run
+#   - --file
+#   - "{prompt_file}"
+#   - "Execute the attached iteration prompt exactly as written."
 agent_command: "stub"
 
 # Hard wall-clock limit for one agent iteration, in seconds.
