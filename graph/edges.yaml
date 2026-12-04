@@ -1,0 +1,40 @@
+# graph/edges.yaml
+#
+# Explicit cross-node relationships not naturally owned by a single node's
+# own `edges:` list in graph/nodes.yaml -- e.g. many-to-many "requires"
+# relationships, cross-cutting "applies_to" scoping, or flagged
+# contradictions discovered during lint/promotion.
+#
+# Node-local edges (e.g. "this convention links to that skill") still
+# belong inline under the node in graph/nodes.yaml. Use this file for
+# relationships that span layers or are discovered dynamically by the
+# agent during navigation, promotion, or linting.
+#
+# Schema per edge:
+#   from:     source node id
+#   to:       target node id
+#   relation: requires | applies_to | triggers | contradicts | supersedes
+#   weight:   flat | uphill | downhill
+#   note:     optional human/agent-readable justification
+
+edges:
+  - from: "core-invariants"
+    to: "navigate-skill"
+    relation: "requires"
+    weight: "flat"
+    note: "Invariants are enforced via navigation; navigate.md must load them first."
+
+  # Example: a domain-specific routing relationship (populate once
+  # conventions/domain/ has real content after pilot repo selection).
+  # - from: "payment-ui-rules"
+  #   to: "legacy-billing-edge-cases"
+  #   relation: "applies_to"
+  #   weight: "uphill"
+  #   note: "Checkout UI rules apply to billing edge cases only when touching legacy payment flow."
+
+  # Example: a contradiction flagged by skills/lint-wiki.md (unresolved).
+  # - from: "wiki/pages/observations/retry-logic.md"
+  #   to: "conventions/domain/error-handling.md"
+  #   relation: "contradicts"
+  #   weight: "uphill"
+  #   note: "Observation claims retries are capped at 3; convention states 5. Needs re-verification against src/."
