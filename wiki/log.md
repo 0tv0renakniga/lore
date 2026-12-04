@@ -385,3 +385,13 @@ The current phase is defined by the most recent `phase` event below.
 - Fix: resolve the default at call time and add an autouse fixture that points every test at `tmp_path/edges.generated.yaml`
 - Affected paths: `scripts/merge_graph_nodes.py`, `tests/test_merge_graph_nodes.py`, `graph/edges.generated.yaml`
 - Verification: tests leave the real edge file at 9 edges; regeneration restores/keeps 9 edges
+
+## [2026-12-04T13:30:00Z] loop | iteration contract and task queue
+
+- Phase: 1
+- Added `prompts/iteration.md`: one-task, read-only Phase 1 prompt with required result JSON
+- Added `tasks/queue.yaml` with schema comments and seeded `T001` (pending)
+- `scripts/loop.py` now selects the first `pending` task, renders the prompt template, and marks the task `done`/`blocked` from the validated result JSON
+- Added `scripts/validate_result.py` for the six required result keys; invalid or missing results fail closed
+- `--dry-run` prints the rendered `T001` prompt and writes no files or git state
+- Tests: `tests/test_loop.py` (+6), `tests/test_validate_result.py` (8)

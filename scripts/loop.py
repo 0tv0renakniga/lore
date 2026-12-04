@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -24,11 +25,17 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.validate_result import validate_result  # noqa: E402
+
 DEFAULT_STATE = REPO_ROOT / "wiki/phase.yaml"
 DEFAULT_THRESHOLDS = REPO_ROOT / "loop_thresholds.yaml"
 DEFAULT_LOG = REPO_ROOT / "wiki/log.md"
 DEFAULT_QUESTIONS = REPO_ROOT / "wiki/questions.md"
 DEFAULT_PROMPT_DIR = REPO_ROOT / "wiki/iterations"
+DEFAULT_TASKS = REPO_ROOT / "tasks/queue.yaml"
+DEFAULT_PROMPT_TEMPLATE = REPO_ROOT / "prompts/iteration.md"
 
 
 def load_yaml(path: str | Path) -> dict:
@@ -92,6 +99,72 @@ def blocking_questions(path: str | Path) -> list[str]:
         if stripped.startswith("- ") or stripped.startswith("### ") or stripped.startswith("Q-"):
             questions.append(stripped)
     return questions
+
+
+def load_tasks(path: str | Path = DEFAULT_TASKS) -> list[dict]:
+    """Load the task queue, returning only well-formed task mappings."""
+    data = load_yaml(path)
+    tasks = data.get("tasks", []) if isinstance(data, dict) else []
+    return [task for task in tasks if isinstance(task, dict)]
+
+
+def select_task(tasks: list[dict]) -> dict | None:
+    """Return the first pending task, or None when the queue is exhausted."""
+    for task in tasks:
+        if task.get("status") == "pending":
+            return task
+    return None
+
+
+def render_prompt(template: str, task: dict, iteration: int, phase: int) -> str:
+    """Substitute known placeholders without interpreting other braces."""
+    values = {
+        "task_id": task.get("id", ""),
+        "task_title": task.get("title", ""),
+        "intent": " ".join(str(key) for key in task.get("intent_keywords", [])),
+        "scope": task.get("scope", ""),
+        "acceptance": task.get("acceptance", ""),
+        "iteration": iteration,
+        "phase": phase,
+    }
+    rendered = template
+    for key, value in values.items():
+        rendered = rendered.replace("{" + key + "}", str(value))
+    return rendered
+
+
+def update_task_status(
+    path: str | Path, task_id: str, status: str
+) -> bool:
+    """Update one task's status in place, preserving comments and layout."""
+    if status not in {"pending", "done", "blocked"}:
+        raise ValueError(f"invalid task status: {status!r}")
+    candidate = Path(path)
+    if not candidate.is_file():
+        return False
+    lines = candidate.read_text(encoding="utf-8").splitlines()
+    in_task = False
+    for index, line in enumerate(lines):
+        if re.match(r"^\s*-\s*id:\s*" + re.escape(task_id) + r"\s*$", line):
+            in_task = True
+            continue
+        if in_task and re.match(r"^\s*-\s*id:\s*", line):
+            break
+        if in_task:
+            match = re.match(r"^(\s*status:\s*)\w+", line)
+            if match:
+                lines[index] = match.group(1) + status
+                candidate.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                return True
+    return False
+
+
+def task_status_from_result(result: dict) -> str | None:
+    """Map a validated result to a queue status, or None when unchanged."""
+    status = result.get("status")
+    if status in {"done", "blocked"}:
+        return status
+    return None
 
 
 def evaluate_result(result: dict, thresholds: dict) -> list[str]:
@@ -188,13 +261,15 @@ def apply_iteration_result(state: dict, result: dict, thresholds: dict) -> dict:
     }
 
 
-def run_agent(command: str, prompt_file: Path, iteration: int, phase: int) -> int:
+def run_agent(
+    command: str, prompt_file: Path, iteration: int, phase: int, intent: str = ""
+) -> int:
     """Invoke one fresh-context agent process."""
     rendered = command.format(
         prompt_file=str(prompt_file),
         iteration=iteration,
         phase=phase,
-        intent="",
+        intent=intent,
     )
     result = subprocess.run(
         shlex.split(rendered),
@@ -251,6 +326,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--log", default=str(DEFAULT_LOG))
     parser.add_argument("--questions", default=str(DEFAULT_QUESTIONS))
     parser.add_argument("--prompt-dir", default=str(DEFAULT_PROMPT_DIR))
+    parser.add_argument("--tasks", default=str(DEFAULT_TASKS))
+    parser.add_argument("--prompt-template", default=str(DEFAULT_PROMPT_TEMPLATE))
     args = parser.parse_args(argv)
 
     thresholds = load_yaml(args.thresholds)
@@ -338,26 +415,65 @@ def main(argv: list[str] | None = None) -> int:
             "  Would tag: "
             + ", ".join(f"checkpoint/iter-{n}" for n in range(1, max_iterations + 1))
         )
+        tasks = load_tasks(args.tasks)
+        task = select_task(tasks)
+        if task is None:
+            print("  Task queue: no pending task; nothing would run.")
+            return 0
+        template_path = Path(args.prompt_template)
+        if not template_path.is_file():
+            print(f"  ERROR: prompt template missing: {template_path}", file=sys.stderr)
+            return 2
+        iteration = int(state.get("iteration", 0)) + 1
+        prompt = render_prompt(
+            template_path.read_text(encoding="utf-8"), task, iteration, phase
+        )
+        print(f"  Selected task: {task.get('id', '?')}")
+        print("  Rendered prompt:")
+        print("-" * 72)
+        print(prompt.rstrip("\n"))
+        print("-" * 72)
         return 0
 
     prompt_dir = Path(args.prompt_dir)
     prompt_dir.mkdir(parents=True, exist_ok=True)
+    template_path = Path(args.prompt_template)
+    template = template_path.read_text(encoding="utf-8")
 
     for _ in range(max_iterations):
+        tasks = load_tasks(args.tasks)
+        task = select_task(tasks)
+        if task is None:
+            print("\nTask queue exhausted: no pending task. Stopping.")
+            append_log(
+                args.log,
+                "loop",
+                "task queue exhausted",
+                [
+                    f"- Phase: {phase}",
+                    f"- Iteration reached: {state.get('iteration', 0)}",
+                    "- Follow-up: add the next task to tasks/queue.yaml.",
+                ],
+            )
+            break
+
         iteration = int(state.get("iteration", 0)) + 1
         state["iteration"] = iteration
+        task_id = str(task.get("id", ""))
 
         prompt_file = prompt_dir / f"iter-{iteration}-prompt.md"
         prompt_file.write_text(
-            "# Loop iteration\n\n"
-            f"- Phase: {phase}\n"
-            f"- Iteration: {iteration}\n"
-            "- Completion condition: finish the active until-done task.\n",
-            encoding="utf-8",
+            render_prompt(template, task, iteration, phase), encoding="utf-8"
         )
 
-        print(f"\n--- Iteration {iteration} ---")
-        return_code = run_agent(str(command), prompt_file, iteration, phase)
+        print(f"\n--- Iteration {iteration} (task {task_id}) ---")
+        return_code = run_agent(
+            str(command),
+            prompt_file,
+            iteration,
+            phase,
+            intent=" ".join(str(key) for key in task.get("intent_keywords", [])),
+        )
         result = read_iteration_result(prompt_dir, iteration)
         if return_code != 0 or result is None:
             print(
@@ -365,6 +481,18 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             result = {"missing_result": True}
+        else:
+            errors = validate_result(result)
+            if errors:
+                print(
+                    "agent result invalid: " + "; ".join(errors) + "; failing closed",
+                    file=sys.stderr,
+                )
+                result = {"missing_result": True}
+
+        status = task_status_from_result(result)
+        if status is not None:
+            update_task_status(args.tasks, task_id, status)
 
         outcome = apply_iteration_result(state, result, thresholds)
         state = outcome["state"]

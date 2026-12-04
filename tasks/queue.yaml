@@ -1,0 +1,30 @@
+# Task queue for the lore loop.
+#
+# Schema per task:
+#   id:               stable identifier (T001, T002, ...)
+#   title:            one-line description
+#   intent_keywords:  words passed to scripts/navigate_graph.py --intent
+#   scope:            path(s) the task may read
+#   read_only:        true = no source edits; false = edits allowed by scope
+#   status:           pending | done | blocked
+#   acceptance:       human-readable completion criteria
+
+tasks:
+  - id: T001
+    title: "Write a structural observation page explaining how AE8_AP8_Flux, TRARA1 and TRARA2 relate, citing header declarations and implementation file:line."
+    intent_keywords:
+      - AE8
+      - AE8_AP8_Flux
+      - TRARA1
+      - TRARA2
+      - declaration
+      - definition
+    scope: "test_codebase_clones/LANLGeoMag/AE8"
+    read_only: true
+    status: pending
+    acceptance: |
+      - The observation page exists under wiki/pages/observations/ with valid SCHEMA.md front-matter.
+      - scripts/check_wiki_schema.py passes for the page.
+      - Every cited file:line is correct (spot-check against test_codebase_clones/LANLGeoMag/AE8).
+      - wiki/index.md and wiki/log.md are updated.
+      - wiki/iterations/iter-<n>-result.json exists and validates.

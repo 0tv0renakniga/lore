@@ -14,7 +14,12 @@ from scripts.loop import (  # noqa: E402
     blocking_questions,
     evaluate_gate,
     evaluate_result,
+    load_tasks,
     main,
+    render_prompt,
+    select_task,
+    task_status_from_result,
+    update_task_status,
 )
 
 THRESHOLDS = {
@@ -27,6 +32,38 @@ THRESHOLDS = {
     "agent_command": "stub",
 }
 
+QUEUE_TEMPLATE = """\
+tasks:
+  - id: T001
+    title: "First task"
+    intent_keywords:
+      - alpha
+      - beta
+    scope: "AE8"
+    read_only: true
+    status: pending
+    acceptance: |
+      - done
+  - id: T002
+    title: "Second task"
+    intent_keywords:
+      - gamma
+    scope: "AE8"
+    read_only: true
+    status: done
+    acceptance: |
+      - done
+"""
+
+PROMPT_TEMPLATE = (
+    "# Iteration {iteration} Phase {phase}\n"
+    "Task: {task_id} {task_title}\n"
+    "Intent: {intent}\n"
+    "Scope: {scope}\n"
+    "Acceptance:\n"
+    "{acceptance}\n"
+)
+
 
 def write_yaml(path: Path, data):
     path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
@@ -37,6 +74,8 @@ def make_env(tmp_path, phase=1, agent_command="stub", blocking=False):
     thresholds_path = tmp_path / "loop_thresholds.yaml"
     log_path = tmp_path / "log.md"
     questions_path = tmp_path / "questions.md"
+    tasks_path = tmp_path / "queue.yaml"
+    template_path = tmp_path / "iteration.md"
 
     write_yaml(
         state_path,
@@ -53,6 +92,8 @@ def make_env(tmp_path, phase=1, agent_command="stub", blocking=False):
     thresholds["agent_command"] = agent_command
     write_yaml(thresholds_path, thresholds)
     log_path.write_text("# Log\n\n## Events\n", encoding="utf-8")
+    tasks_path.write_text(QUEUE_TEMPLATE, encoding="utf-8")
+    template_path.write_text(PROMPT_TEMPLATE, encoding="utf-8")
     if blocking:
         questions_path.write_text(
             "# Questions\n\n## Blocking\n\n- [ ] Q-20261204-test | unresolved\n",
@@ -62,7 +103,31 @@ def make_env(tmp_path, phase=1, agent_command="stub", blocking=False):
         questions_path.write_text(
             "# Questions\n\n## Blocking\n\n_(none)_\n", encoding="utf-8"
         )
-    return state_path, thresholds_path, log_path, questions_path
+    return (
+        state_path,
+        thresholds_path,
+        log_path,
+        questions_path,
+        tasks_path,
+        template_path,
+    )
+
+
+def env_args(state_path, thresholds_path, log_path, questions_path, tasks_path, template_path):
+    return [
+        "--state",
+        str(state_path),
+        "--thresholds",
+        str(thresholds_path),
+        "--log",
+        str(log_path),
+        "--questions",
+        str(questions_path),
+        "--tasks",
+        str(tasks_path),
+        "--prompt-template",
+        str(template_path),
+    ]
 
 
 def test_gate_evaluation():
@@ -122,7 +187,7 @@ def test_blocking_questions_parser_ignores_none():
 
 
 def test_phase_1_blocking_question_stops_without_mutation(tmp_path):
-    state_path, thresholds_path, log_path, questions_path = make_env(
+    state_path, thresholds_path, log_path, questions_path, tasks_path, template_path = make_env(
         tmp_path, phase=1, blocking=True
     )
     state_before = state_path.read_bytes()
@@ -131,14 +196,14 @@ def test_phase_1_blocking_question_stops_without_mutation(tmp_path):
     code = main(
         [
             "--dry-run",
-            "--state",
-            str(state_path),
-            "--thresholds",
-            str(thresholds_path),
-            "--log",
-            str(log_path),
-            "--questions",
-            str(questions_path),
+            *env_args(
+                state_path,
+                thresholds_path,
+                log_path,
+                questions_path,
+                tasks_path,
+                template_path,
+            ),
         ]
     )
     assert code == 2
@@ -147,21 +212,21 @@ def test_phase_1_blocking_question_stops_without_mutation(tmp_path):
 
 
 def test_dry_run_makes_no_writes(tmp_path):
-    state_path, thresholds_path, log_path, questions_path = make_env(tmp_path, phase=2)
+    state_path, thresholds_path, log_path, questions_path, tasks_path, template_path = make_env(tmp_path, phase=2)
     state_before = state_path.read_bytes()
     log_before = log_path.read_bytes()
 
     code = main(
         [
             "--dry-run",
-            "--state",
-            str(state_path),
-            "--thresholds",
-            str(thresholds_path),
-            "--log",
-            str(log_path),
-            "--questions",
-            str(questions_path),
+            *env_args(
+                state_path,
+                thresholds_path,
+                log_path,
+                questions_path,
+                tasks_path,
+                template_path,
+            ),
         ]
     )
     assert code == 0
@@ -170,21 +235,21 @@ def test_dry_run_makes_no_writes(tmp_path):
 
 
 def test_refuses_stub_agent_command_outside_dry_run(tmp_path, capsys):
-    state_path, thresholds_path, log_path, questions_path = make_env(
+    state_path, thresholds_path, log_path, questions_path, tasks_path, template_path = make_env(
         tmp_path, phase=2, agent_command="stub"
     )
     code = main(
         [
             "--max-iterations",
             "1",
-            "--state",
-            str(state_path),
-            "--thresholds",
-            str(thresholds_path),
-            "--log",
-            str(log_path),
-            "--questions",
-            str(questions_path),
+            *env_args(
+                state_path,
+                thresholds_path,
+                log_path,
+                questions_path,
+                tasks_path,
+                template_path,
+            ),
         ]
     )
     assert code == 2
@@ -192,20 +257,20 @@ def test_refuses_stub_agent_command_outside_dry_run(tmp_path, capsys):
 
 
 def test_simulate_failure_demotes_and_logs(tmp_path):
-    state_path, thresholds_path, log_path, questions_path = make_env(tmp_path, phase=3)
+    state_path, thresholds_path, log_path, questions_path, tasks_path, template_path = make_env(tmp_path, phase=3)
 
     code = main(
         [
             "--dry-run",
             "--simulate-failure",
-            "--state",
-            str(state_path),
-            "--thresholds",
-            str(thresholds_path),
-            "--log",
-            str(log_path),
-            "--questions",
-            str(questions_path),
+            *env_args(
+                state_path,
+                thresholds_path,
+                log_path,
+                questions_path,
+                tasks_path,
+                template_path,
+            ),
         ]
     )
     assert code == 1
@@ -218,22 +283,93 @@ def test_simulate_failure_demotes_and_logs(tmp_path):
 
 
 def test_dry_run_reports_iteration_tags(tmp_path, capsys):
-    state_path, thresholds_path, log_path, questions_path = make_env(tmp_path, phase=2)
+    state_path, thresholds_path, log_path, questions_path, tasks_path, template_path = make_env(tmp_path, phase=2)
     code = main(
         [
             "--dry-run",
             "--max-iterations",
             "4",
-            "--state",
-            str(state_path),
-            "--thresholds",
-            str(thresholds_path),
-            "--log",
-            str(log_path),
-            "--questions",
-            str(questions_path),
+            *env_args(
+                state_path,
+                thresholds_path,
+                log_path,
+                questions_path,
+                tasks_path,
+                template_path,
+            ),
         ]
     )
     assert code == 0
     output = capsys.readouterr().out
     assert "checkpoint/iter-4" in output
+
+
+def test_select_task_returns_first_pending(tmp_path):
+    tasks_path = tmp_path / "queue.yaml"
+    tasks_path.write_text(QUEUE_TEMPLATE, encoding="utf-8")
+    tasks = load_tasks(tasks_path)
+    assert [task["id"] for task in tasks] == ["T001", "T002"]
+    assert select_task(tasks)["id"] == "T001"
+    assert select_task([{"id": "T002", "status": "done"}]) is None
+
+
+def test_render_prompt_substitutes_task_fields():
+    task = {
+        "id": "T001",
+        "title": "First task",
+        "intent_keywords": ["alpha", "beta"],
+        "scope": "AE8",
+        "acceptance": "- done\n",
+    }
+    rendered = render_prompt(PROMPT_TEMPLATE, task, 3, 1)
+    assert "Task: T001 First task" in rendered
+    assert "Intent: alpha beta" in rendered
+    assert "# Iteration 3 Phase 1" in rendered
+    assert "{task_id}" not in rendered
+
+
+def test_update_task_status_preserves_other_tasks_and_comments(tmp_path):
+    tasks_path = tmp_path / "queue.yaml"
+    tasks_path.write_text(
+        "# leading comment\n" + QUEUE_TEMPLATE, encoding="utf-8"
+    )
+    assert update_task_status(tasks_path, "T001", "done") is True
+    text = tasks_path.read_text(encoding="utf-8")
+    assert "# leading comment" in text
+    tasks = {task["id"]: task for task in load_tasks(tasks_path)}
+    assert tasks["T001"]["status"] == "done"
+    assert tasks["T002"]["status"] == "done"
+
+
+def test_task_status_from_result():
+    assert task_status_from_result({"status": "done"}) == "done"
+    assert task_status_from_result({"status": "blocked"}) == "blocked"
+    assert task_status_from_result({"status": "other"}) is None
+    assert task_status_from_result({"missing_result": True}) is None
+
+
+def test_dry_run_prints_rendered_first_pending_task(tmp_path, capsys):
+    env = make_env(tmp_path, phase=1)
+    state_path, thresholds_path, log_path, questions_path, tasks_path, template_path = env
+    state_before = state_path.read_bytes()
+    tasks_before = tasks_path.read_bytes()
+
+    code = main(["--dry-run", *env_args(*env)])
+    assert code == 0
+    output = capsys.readouterr().out
+    assert "Selected task: T001" in output
+    assert "Task: T001 First task" in output
+    assert "Intent: alpha beta" in output
+    assert state_path.read_bytes() == state_before
+    assert tasks_path.read_bytes() == tasks_before
+
+
+def test_dry_run_reports_empty_queue(tmp_path, capsys):
+    env = list(make_env(tmp_path, phase=2))
+    tasks_path = env[4]
+    tasks_path.write_text(
+        "tasks:\n  - id: T001\n    status: done\n", encoding="utf-8"
+    )
+    code = main(["--dry-run", *env_args(*env)])
+    assert code == 0
+    assert "no pending task" in capsys.readouterr().out
