@@ -414,3 +414,13 @@ The current phase is defined by the most recent `phase` event below.
 - Added a commented proposed list launcher next to the active `agent_command: "stub"`; not enabled
 - Added `docs/first_run.md`: preconditions, exact one-iteration command, post-run inspection checklist, and print-only rollback
 - Linked the runbook from `README.md`
+
+## [2026-12-04T14:15:00Z] report | Steps 9-15 readiness
+
+- Phase: 1 (unchanged; no iteration started)
+- Recall: 0 missing symbols across 7 symbol-bearing AE8 files; 15 `#define` macros now captured
+- Generated edges: `implements: 7`, `includes: 2`; agent edges unchanged (4)
+- Graph: 41 nodes (9 immutable + 32 target); `validate_graph.py --check-sources` passes
+- Tests: 69 passing; regeneration is idempotent (two runs leave `git status --short` empty)
+- Launcher remains the intentional stub; the proposed `opencode run --file` list is commented in `loop_thresholds.yaml`
+- First-iteration runbook: `docs/first_run.md`
