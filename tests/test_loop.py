@@ -13,6 +13,7 @@ from scripts.loop import (  # noqa: E402
     apply_iteration_result,
     blocking_questions,
     evaluate_gate,
+    evaluate_result,
     main,
 )
 
@@ -95,6 +96,16 @@ def test_demotion_phase_3_to_2_with_fake_failure():
     assert outcome["to_phase"] == 2
     assert outcome["state"]["phase"] == 2
     assert outcome["state"]["consecutive_clean_iterations"] == 0
+
+
+def test_missing_iteration_result_fails_closed():
+    breaches = evaluate_result({"missing_result": True}, THRESHOLDS)
+    assert any("missing or invalid iteration result" in breach for breach in breaches)
+    outcome = apply_iteration_result(
+        {"phase": 3, "verified_promotions": 0}, {"missing_result": True}, THRESHOLDS
+    )
+    assert outcome["action"] == "halt"
+    assert outcome["to_phase"] == 2
 
 
 def test_blocking_questions_parser_ignores_none():

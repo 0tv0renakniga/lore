@@ -97,6 +97,8 @@ def blocking_questions(path: str | Path) -> list[str]:
 def evaluate_result(result: dict, thresholds: dict) -> list[str]:
     """Return a list of breached thresholds for one iteration result."""
     breaches: list[str] = []
+    if result.get("missing_result"):
+        breaches.append("missing or invalid iteration result")
     test_failure_rate = float(result.get("test_failure_rate", 0.0) or 0.0)
     new_contradictions = int(result.get("new_contradictions", 0) or 0)
     reverify_failures = int(result.get("promotion_reverify_failures", 0) or 0)
@@ -219,15 +221,16 @@ def create_checkpoint(iteration: int) -> bool:
     return True
 
 
-def read_iteration_result(prompt_dir: Path, iteration: int) -> dict:
+def read_iteration_result(prompt_dir: Path, iteration: int) -> dict | None:
+    """Return the agent's result JSON, or None when missing/invalid."""
     path = prompt_dir / f"iter-{iteration}-result.json"
     if not path.is_file():
-        return {}
+        return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
-        return {}
-    return data if isinstance(data, dict) else {}
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -352,10 +355,14 @@ def main(argv: list[str] | None = None) -> int:
 
         print(f"\n--- Iteration {iteration} ---")
         return_code = run_agent(str(command), prompt_file, iteration, phase)
-        if return_code != 0:
-            print(f"agent exited with {return_code}", file=sys.stderr)
-
         result = read_iteration_result(prompt_dir, iteration)
+        if return_code != 0 or result is None:
+            print(
+                f"agent result unavailable (exit={return_code}); failing closed",
+                file=sys.stderr,
+            )
+            result = {"missing_result": True}
+
         outcome = apply_iteration_result(state, result, thresholds)
         state = outcome["state"]
 
