@@ -162,8 +162,11 @@ def apply_iteration_result(state: dict, result: dict, thresholds: dict) -> dict:
     updated["consecutive_clean_iterations"] = int(
         state.get("consecutive_clean_iterations", 0)
     ) + 1
+    updated["verified_promotions"] = int(state.get("verified_promotions", 0)) + int(
+        result.get("verified_promotions", 0) or 0
+    )
     next_phase = evaluate_gate(
-        current_phase, int(state.get("verified_promotions", 0)), thresholds
+        current_phase, updated["verified_promotions"], thresholds
     )
     if next_phase is not None:
         updated["phase"] = next_phase

@@ -86,6 +86,15 @@ def test_promotion_between_phases_with_fake_results():
     assert outcome["to_phase"] == 3
 
 
+def test_iteration_result_can_advance_the_promotion_counter():
+    state = {"phase": 1, "verified_promotions": 2, "consecutive_clean_iterations": 0}
+    outcome = apply_iteration_result(
+        state, {"test_failure_rate": 0.0, "verified_promotions": 1}, THRESHOLDS
+    )
+    assert outcome["action"] == "promote"
+    assert outcome["to_phase"] == 2
+
+
 def test_demotion_phase_3_to_2_with_fake_failure():
     state = {"phase": 3, "verified_promotions": 0, "consecutive_clean_iterations": 4}
     outcome = apply_iteration_result(
