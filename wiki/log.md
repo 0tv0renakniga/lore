@@ -350,3 +350,16 @@ The current phase is defined by the most recent `phase` event below.
 - Skipped content: 5 files (`AE8_Fmt`, `radbelt`, `radbeltfor` binaries; `ap8ae8.html`, `readme_rus.txt` non-UTF-8) plus 2 extension-excluded (`ap8ae8.exe`, `ap8ae8.zip`)
 - Result: 32 target nodes (`function: 10`, `function-declaration: 4`, `include: 2`, `macro: 15`, `subroutine: 1`); merge dry-run `Added: 15`, real merge, validate `41 nodes, no errors`
 - Regression test: `test_c_define_macros_are_nodes`
+
+## [2026-12-04T12:45:00Z] graph | generated edges and source provenance
+
+- Phase: 1
+- Generated edge file: `graph/edges.generated.yaml` (replaced on every merge; every edge has `generated: true`)
+- Edge counts: `implements: 7`, `includes: 2` (total 9)
+- `implements`: C-family definition -> matching C header declaration, by symbol name. Fortran `trmfun.for` definitions are intentionally not linked to C header declarations.
+- `includes`: `AE8/Lgm_AE8_AP8.c -> AE8/Lgm_AE8_AP8.h` (resolved); `AE8/radbelt.c -> Lgm_AE8.h` (`resolved: false`; the quoted header does not exist in the target)
+- Agent-authored `graph/edges.yaml` is byte-for-byte untouched (covered by test)
+- Provenance added to `graph/pilot_scope.yaml`: `target_repo`, `target_commit: f9a6df2ebcf5704ed52ab3e9f43142e93975b87a`, `last_bootstrap: 2026-12-04`
+- `scripts/validate_graph.py --check-sources`: verifies every target node's file exists and its symbol appears within +/-5 lines of the recorded line; doctored-node check fails as expected
+- Real graph: `Validation PASSED: 41 nodes, no errors`; `Sources PASSED: 32 target node(s) verified`
+- Tests: `test_generated_edges_are_idempotent_and_agent_edges_untouched`, `test_check_sources_passes_on_real_symbol`, `test_check_sources_flags_doctored_node`, `test_check_sources_flags_missing_file`

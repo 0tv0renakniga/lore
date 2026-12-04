@@ -23,3 +23,10 @@ bootstrap:
   staging_nodes: /tmp/opencode/AE8_nodes.yaml
   # Canonical merged graph written by merge_graph_nodes.py.
   output: graph/nodes.yaml
+
+# Provenance of the generated target nodes. Refreshed by
+# scripts/regen_target_graph.sh on every regeneration.
+provenance:
+  target_repo: test_codebase_clones/LANLGeoMag
+  target_commit: f9a6df2ebcf5704ed52ab3e9f43142e93975b87a
+  last_bootstrap: "2026-12-04"

@@ -9,7 +9,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.validate_graph import validate_graph  # noqa: E402
+from scripts.validate_graph import check_sources, validate_graph  # noqa: E402
 
 
 def base_node(node_id="core-invariants", **overrides):
@@ -103,3 +103,30 @@ def test_dangling_edges_file_endpoint_fails(tmp_path):
 def test_domain_mismatch_fails(tmp_path):
     errors = run(tmp_path, [base_node(domain="target")], [])
     assert any("expected 'harness'" in error for error in errors)
+
+
+def test_check_sources_passes_on_real_symbol(tmp_path):
+    target = tmp_path / "target"
+    (target / "AE8").mkdir(parents=True)
+    (target / "AE8" / "a.c").write_text(
+        "line1\nint foo() {\n    return 0;\n}\n", encoding="utf-8"
+    )
+    nodes = [generated_node("AE8/a.c::foo", file="AE8/a.c", line=2)]
+    assert check_sources(nodes, target) == []
+
+
+def test_check_sources_flags_doctored_node(tmp_path):
+    target = tmp_path / "target"
+    (target / "AE8").mkdir(parents=True)
+    (target / "AE8" / "a.c").write_text(
+        "line1\nint foo() {\n    return 0;\n}\n", encoding="utf-8"
+    )
+    nodes = [generated_node("AE8/a.c::bar", file="AE8/a.c", line=2)]
+    errors = check_sources(nodes, target)
+    assert any("stale node" in error and "bar" in error for error in errors)
+
+
+def test_check_sources_flags_missing_file(tmp_path):
+    nodes = [generated_node("AE8/missing.c::foo", file="AE8/missing.c", line=2)]
+    errors = check_sources(nodes, tmp_path)
+    assert any("missing file" in error for error in errors)
