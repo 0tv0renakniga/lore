@@ -66,7 +66,10 @@ lore/
 │   └── domain/            # Specific rules, loaded only when graph routes there
 ├── src/                   # Project source code (ground truth)
 ├── test_codebase_clones/  # Pilot/test repos for calibrating the loop
-├── utils/                 # Shared utilities
+├── utils/                 # Shared utilities:
+│   ├── create_content_dump.py # Creates parser‑ready content dump for bootstrap_graph.py
+│   └── qad_gitingest.py      # Local tree‑summary digest (human review only)
+├── pyproject.toml         # Project metadata (python >=3.11, uv_build)
 └── docs/                  # Design docs and planning notes
 ```
 
@@ -103,7 +106,7 @@ Before the first loop runs, the repo needs a deterministic initial graph — not
 ```bash
 gitingest ./src -o digest.txt
 python scripts/bootstrap_graph.py digest.txt -o graph/nodes.yaml
-```plaintext
+```
 
 `bootstrap_graph.py` uses plain regex (`^def `, `^class `, `^#`) to partition the digest into nodes — zero LLM calls, same input always produces the same seed graph.
 

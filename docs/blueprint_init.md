@@ -13,7 +13,7 @@
 
 Your navigation blueprint is the right fix, but it shouldn't apply *only* to behavioral rules — it should apply uniformly across **all three memory tiers** (wiki, conventions/skills, questions), since all three suffer the same bloat problem as they grow.
 
-```plaintext
+```
 project/
 ├── .git/                      # version control = rollback substrate (see §8)
 ├── graph/
@@ -86,7 +86,7 @@ Phase	Loop behavior	`help-me` role	Wiki state	Analogy
 **Phase 3 — Autonomous/Overnight** (steady state)	Full `--max-iterations` unattended runs	**Fully async, non-blocking** — only hard blocks halt loop	Traversal relies on `verified/` + `conventions/`	Ball has kinetic energy to clear ridges
 
 **Phase transition gate (evidence-based, not time-based):**
-```plaintext
+```
 promote_to_phase_2 WHEN:
   - ≥K consecutive iterations with zero blocking help-me calls
   - verified/ pages cover ≥X% of touched-file triggers in graph
@@ -102,7 +102,7 @@ System **demotes itself automatically** if drift reappears (e.g., contradiction 
 
 ### 4. The Promotion Engine ("firmware vs RAM")
 
-```plaintext
+```
 skills/promote.md — runs on a slower cadence, not every iteration
 
 TRIGGER: every N iterations OR explicit checkpoint OR pattern seen ≥K times
@@ -131,7 +131,7 @@ Before any `until-done` loop runs, the repo needs an initial, *deterministic* gr
 
 **Pipeline:**
 
-```plaintext
+```
 repo → gitingest → digest.txt → bootstrap_graph.py (regex parser) → graph/nodes.yaml (seed)
 ```
 
@@ -200,12 +200,13 @@ Since the project is under version control, every meaningful state transition ge
 
 **Tagging convention:**
 
-Event	Tag pattern	When created
-Graph bootstrap	`checkpoint/bootstrap`	Once, Phase 0
-Each `until-done` iteration completes	`checkpoint/iter-<n>`	End of every loop iteration
-Promotion event (wiki → conventions)	`checkpoint/promote-<YYYYMMDD-HHMM>`	Each `promote.md` run
-Phase transition	`checkpoint/phase-<1	2	3>-<date>`	On phase gate pass
-Lint pass with zero contradictions	`checkpoint/lint-clean-<date>`	Each clean `lint-wiki.md` run
+| Event | Tag pattern | When created |
+|---|---|---|
+| Graph bootstrap | `checkpoint/bootstrap` | Once, Phase 0 |
+| Each `until-done` iteration completes | `checkpoint/iter-<n>` | End of every loop iteration |
+| Promotion event (wiki → conventions) | `checkpoint/promote-<YYYYMMDD-HHMM>` | Each `promote.md` run |
+| Phase transition | `checkpoint/phase-<1	2	3>-<date>` | On phase gate pass |
+| Lint pass with zero contradictions | `checkpoint/lint-clean-<date>` | Each clean `lint-wiki.md` run |
 
 **`skills/checkpoint.md`:**
 ```markdown
@@ -232,7 +233,7 @@ git tag checkpoint/<event-type>-<identifier>
 ```
 
 **Trigger conditions for auto-rollback (Phase 3 specifically):**
-```plaintext
+```
 IF (overnight run) AND (
     test_failure_rate_last_K_iters > threshold
     OR lint-wiki finds >M new contradictions since last checkpoint
@@ -251,7 +252,7 @@ This is the direct fix for the error-compounding risk during unattended Phase 3 
 
 ### 7. Putting It All Together — Full Lifecycle, End to End
 
-```plaintext
+```
 ┌─ PHASE 0: BOOTSTRAP (once) ───────────────────────────────────┐
 │ gitingest repo → digest.txt → bootstrap_graph.py → nodes.yaml │
 │ commit + tag checkpoint/bootstrap                              │

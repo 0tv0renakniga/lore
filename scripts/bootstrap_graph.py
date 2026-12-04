@@ -19,6 +19,7 @@ import argparse
 from pathlib import Path
 
 FILE_SPLIT_RE = re.compile(r"={10,}\nFile:\s*(.+?)\n={10,}\n", re.MULTILINE)
+C_NON_DECLARATION_PREFIX_WORDS = {"else", "do", "return", "case", "goto", "break", "continue"}
 PY_DEF_RE     = re.compile(r"^(def|class)\s+(\w+)", re.MULTILINE)
 MD_HEADER_RE  = re.compile(r"^(#{1,6})\s+(.+)$", re.MULTILINE)
 
@@ -66,6 +67,11 @@ def partition(text: str):
         if path.endswith(".py"):
             for m in PY_DEF_RE.finditer(content):
                 kind, name = m.groups()
+                # Skip matches whose name is a non-declaration prefix word
+                # (exact match or starts with the word + underscore, to handle names like "return_")
+                _non_decl = C_NON_DECLARATION_PREFIX_WORDS | {w + "_" for w in C_NON_DECLARATION_PREFIX_WORDS}
+                if name in _non_decl:
+                    continue
                 start = m.start()
                 snippet = content[start:start + 400]
                 nodes.append({
@@ -104,7 +110,7 @@ def to_yaml(nodes):
     lines = []
     for n in nodes:
         lines.append(f"- id: {json.dumps(n['id'])}")
-        lines.append(f"  layer: {n['layer']}")
+        lines.append(f"  layer: {json.dumps(n['layer'])}")
         lines.append(f"  kind: {n['kind']}")
         lines.append(f"  file: {json.dumps(n['file'])}")
         lines.append(f"  token_cost: {n['token_cost']}")

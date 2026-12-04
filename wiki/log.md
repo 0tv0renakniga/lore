@@ -200,15 +200,15 @@ The current phase is defined by the most recent `phase` event below.
   - `<path>`
 - Follow-up:
   - <lint | help-me | manual review | new task>
-```plaintext
-
----
-
 ## Events
 
 <!-- Append all real events below this line. -->
 ```plaintext
+```
 
----
+## Baseline
 
+- CLAUDE.md: 2287 chars → 572 tokens
+- conventions/core/invariants.md: 3954 chars → 989 tokens
+- Combined: 6241 chars → 1560 tokens (chars/4)
 
