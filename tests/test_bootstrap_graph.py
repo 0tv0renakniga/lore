@@ -1,227 +1,124 @@
-"""pytest for bootstrap_graph.py — stdlib-only fixtures, deterministic output."""
+"""Tests for scripts/bootstrap_graph.py: C, Fortran, Python, Markdown parsing."""
 
-import pytest
+from __future__ import annotations
+
 import sys
-import os
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from scripts.bootstrap_graph import partition, to_yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-
-# --- Fixtures using File: marker format ---
-
-@pytest.fixture
-def python_fixture():
-    """Python fixture with File: marker (used by partition)."""
-    return """==============================================================================
-File: test_fixture.py
-============================================================================
-def validate_cart(cart):
-    return all(item.in_stock for item in cart)
-
-def else_something():
-    pass
-
-class CheckoutSession:
-    pass
-
-x = foo(a);
-
-return foo(a);
-==============================================================================
-"""
+from scripts.bootstrap_graph import partition, to_yaml  # noqa: E402
 
 
-@pytest.fixture
-def python_fixture_deterministic():
-    """Python fixture for determinism testing (same format)."""
-    return """==============================================================================
-File: test_fixture2.py
-============================================================================
-def validate_cart(cart):
-    return all(item.in_stock for item in cart
-
-def return_something():
-    pass
-
-class CheckoutSession:
-    pass
-==============================================================================
-"""
+def dump(path: str, content: str) -> str:
+    return f"{'=' * 64}\nFile: {path}\n{'=' * 64}\n{content}\n"
 
 
-@pytest.fixture
-def c_fixture():
-    """C fixture with File: marker, mix of declarations, calls, includes."""
-    return """==============================================================================
-File: fixture.c
-============================================================================
-#include <stdio.h>
+def ids(nodes):
+    return [node["id"] for node in nodes]
+
+
+def test_c_definitions_declarations_and_includes():
+    text = dump(
+        "AE8/sample.c",
+        """#include <stdio.h>
 #include "project.h"
 
-int main(int argc, char *argv[]) {
-    fprintf(fp, "hello");
-    return 0;
+struct Coord { double x; };
+
+typedef struct Particle { int id; } Particle;
+
+void TRARA1(int n);
+double TRARA2(int n) {
+    fprintf(fp, "inside");
+    return 1.0;
 }
 
-else fprintf(...);
-x = foo(a);
-return foo(a);
-==============================================================================
-"""
+int main(){
+    TRARA1(1);
+    return 0;
+}
+""",
+    )
+    nodes = partition(text)
+    kinds = {node["id"]: node["kind"] for node in nodes}
+    assert kinds["AE8/sample.c::include:project.h"] == "include"
+    assert "AE8/sample.c::include:stdio.h" not in kinds
+    assert kinds["AE8/sample.c::Coord"] == "struct"
+    assert kinds["AE8/sample.c::Particle"] == "typedef-struct"
+    assert kinds["AE8/sample.c::TRARA1"] == "function-declaration"
+    assert kinds["AE8/sample.c::TRARA2"] == "function"
+    assert kinds["AE8/sample.c::main"] == "function"
+    assert not any("fprintf" in node_id for node_id in kinds)
 
 
-@pytest.fixture
-def markdown_fixture():
-    """Markdown fixture with File: marker."""
-    return """==============================================================================
-File: docs/README.md
-============================================================================
-# Table of Contents
-
-## Introduction
-
-Some text here.
-==============================================================================
-"""
-
-
-# --- Tests for Python parsing ---
-
-def test_python_non_declaration_prefix_skipped(python_fixture):
-    """Bare 'else' should not produce a node; 'else_something' is allowed."""
-    nodes = partition(python_fixture)
-    names = [n["id"] for n in nodes]
-    # 'else' bare function should be skipped (exact match in C_NON_DECLARATION_PREFIX_WORDS)
-    assert "test_fixture.py::else" not in names
-    # 'else_something' is a valid function name, should be included
-    assert "test_fixture.py::else_something" in names
-
-
-def test_python_assignment_skipped(python_fixture):
-    """x = foo(a); should not produce a node."""
-    nodes = partition(python_fixture)
-    names = [n["id"] for n in nodes]
-    assert "test_fixture.py::x" not in names
-
-
-def test_python_return_skipped(python_fixture):
-    """return foo(a); should not produce a node."""
-    nodes = partition(python_fixture)
-    names = [n["id"] for n in nodes]
-    # 'return' as bare function should be skipped
-    assert "test_fixture.py::return" not in names
-
-
-def test_python_definition_included(python_fixture):
-    """validate_cart and CheckoutSession should be included."""
-    nodes = partition(python_fixture)
-    names = [n["id"] for n in nodes]
-    assert "test_fixture.py::validate_cart" in names
-    assert "test_fixture.py::CheckoutSession" in names
-
-
-def test_python_determinism(python_fixture_deterministic):
-    """Running partition twice on the same fixture should produce identical node sets."""
-    nodes1 = partition(python_fixture_deterministic)
-    nodes2 = partition(python_fixture_deterministic)
-    # Deterministic: same nodes in same order
-    assert nodes1 == nodes2
-
-
-# --- Tests for YAML output ---
-
-def test_yaml_basic_structure():
-    """to_yaml should produce valid YAML with expected fields."""
-    nodes = [{"id": "test_fixture.py::b", "layer": "code", "kind": "def", "file": "test_fixture.py",
-              "token_cost": 5, "summary": "hello", "triggers": [], "slope_from_root": "flat",
-              "verified": False, "edges": []}]
-    yaml_output = to_yaml(nodes)
-    assert "- id:" in yaml_output
-    assert 'layer: "code"' in yaml_output  # json.dumps produces quoted strings with space after colon
-
-
-def test_yaml_determinism():
-    """to_yaml should produce byte-identical output for the same nodes."""
-    nodes = [{"id": "a::b", "layer": "code", "kind": "def", "file": "f.py",
-         "token_cost": 5, "summary": "hello", "triggers": [], "slope_from_root": "flat",
-         "verified": False, "edges": []}]
-    yaml1 = to_yaml(nodes)
-    yaml2 = to_yaml(nodes)
-    assert yaml1 == yaml2
-
-
-# --- C fixture tests ---
-
-def test_c_no_fprintf_node(c_fixture):
-    """The fixture should not produce an fprintf node inside function body."""
-    nodes = partition(c_fixture)
-    ids = [n["id"] for n in nodes]
-    # fprintf inside main() function body should be skipped (brace balance)
-    assert not any("fprintf" in i for i in ids)
-
-
-def test_c_angle_include_excluded(c_fixture):
-    """#include <stdio.h> angle include should not produce a node."""
-    nodes = partition(c_fixture)
-    ids = [n["id"] for n in nodes]
-    # No stdio.h include node should appear
-    assert not any("stdio.h" in i for i in ids)
-
-
-def test_c_quoted_include_handled(c_fixture):
-    """#include "project.h" quoted include should be handled (not crash)."""
-    nodes = partition(c_fixture)
-    assert isinstance(nodes, list)
-
-
-# --- Edge case tests ---
-
-def test_else_return_skipped():
-    """Bare 'else' and 'return' function names should be skipped."""
-    fixture = """==============================================================================
-File: edge.py
-============================================================================
-def else():
-    pass
-
-def return_():
-    pass
-
-def normal_func():
-    pass
-==============================================================================
-"""
-    nodes = partition(fixture)
-    names = [n["id"] for n in nodes]
-    # Check if name starts with a non-declaration prefix word
-    non_decl = {"else", "do", "return", "case", "goto", "break", "continue"}
-    for name in names:
-        base = name.split("::")[-1]
-        # Check if the function name starts with a non-declaration word
-        skipped = any(base.startswith(prefix + "_") or base == prefix for prefix in non_decl)
-        # At minimum, 'else' and 'return_' should be filtered
-        if base == "else" or base == "return_":
-            assert False, f"Expected {base} to be skipped, names={names}"
-    # normal_func should be included
-    assert "edge.py::normal_func" in names
-
-
-def test_assignment_and_return_skipped():
-    """x = foo(a); and return foo(a); should not produce nodes."""
-    fixture = """==============================================================================
-File: edge2.py
-============================================================================
-def normal():
-    pass
+def test_c_rejects_calls_assignments_and_bare_keywords():
+    text = dump(
+        "AE8/edge.c",
+        """int real_function(int x) { return x; }
 
 x = foo(a);
-
 return foo(a);
-==============================================================================
-"""
-    nodes = partition(fixture)
-    names = [n["id"] for n in nodes]
-    assert "edge2.py::x" not in names
-    assert "edge2.py::return" not in names
-    assert "edge2.py::normal" in names
+else fprintf(fp, "nope");
+""",
+    )
+    node_ids = ids(partition(text))
+    assert "AE8/edge.c::real_function" in node_ids
+    assert not any(node_id.endswith("::foo") for node_id in node_ids)
+    assert not any(node_id.endswith("::fprintf") for node_id in node_ids)
+
+
+def test_c_prototype_and_definition_deduplicated_prefers_definition():
+    text = dump(
+        "AE8/dup.c",
+        """double TRARA2(int n);
+double TRARA2(int n) { return 1.0; }
+""",
+    )
+    nodes = partition(text)
+    trara = [node for node in nodes if node["id"] == "AE8/dup.c::TRARA2"]
+    assert len(trara) == 1
+    assert trara[0]["kind"] == "function"
+
+
+def test_fortran_symbols():
+    text = dump(
+        "AE8/trmfun.for",
+        """      SUBROUTINE TRARA1(DESCR,MAP,FL,BB0,E,F,N)
+      END
+      FUNCTION TRARA2(MAP,IL,IB)
+      END
+      PROGRAM MAIN
+      END
+""",
+    )
+    kinds = {node["id"]: node["kind"] for node in partition(text)}
+    assert kinds["AE8/trmfun.for::TRARA1"] == "subroutine"
+    assert kinds["AE8/trmfun.for::TRARA2"] == "function"
+    assert kinds["AE8/trmfun.for::MAIN"] == "program"
+
+
+def test_python_and_markdown():
+    text = dump(
+        "src/example.py",
+        """def validate_cart(cart):
+    return True
+
+class CheckoutSession:
+    pass
+""",
+    ) + dump("docs/README.md", "# Title\n\n## Section\n")
+    kinds = {node["id"]: node["kind"] for node in partition(text)}
+    assert kinds["src/example.py::validate_cart"] == "def"
+    assert kinds["src/example.py::CheckoutSession"] == "class"
+    assert kinds["docs/README.md::Title"] == "h1"
+    assert kinds["docs/README.md::Section"] == "h2"
+
+
+def test_output_is_deterministic_and_includes_domain():
+    text = dump("AE8/sample.c", "int main(){ return 0; }\n")
+    first = to_yaml(partition(text))
+    second = to_yaml(partition(text))
+    assert first == second
+    assert 'domain: "target"' in first
+    assert 'layer: "code"' in first

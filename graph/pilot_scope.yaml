@@ -1,0 +1,25 @@
+# Pilot scope configuration for Phase 0 (decision D1).
+# The only pilot target is the LANLGeoMag AE8/ directory.
+
+target_repo: test_codebase_clones/LANLGeoMag
+
+# Paths are relative to target_repo and are the only paths dumped/parsed.
+pilot_paths:
+  - AE8/
+
+# Immutable (harness) vs generated (target) layer classification.
+domain_classification:
+  harness:
+    - conventions/core
+    - conventions/domain
+    - skill
+  target:
+    - code
+    - doc
+
+bootstrap:
+  # Intermediate content dump and staging nodes; stored outside the repository.
+  content_dump: /tmp/opencode/AE8_dump.txt
+  staging_nodes: /tmp/opencode/AE8_nodes.yaml
+  # Final generated layer (gitignored), written by merge_graph_nodes.py.
+  output: graph/nodes.generated.yaml
