@@ -203,7 +203,15 @@ The current phase is defined by the most recent `phase` event below.
 ## Events
 
 <!-- Append all real events below this line. -->
-```plaintext
+## [2026-12-04T10:26:06+0000] checkpoint | Step 2: bootstrap graph parser rewrite
+
+- Phase: 2
+- Commit hash: 0a5ab15
+- Changes: parser rewrite with C++ support, non-declaration prefix word skip, include quoting (#include "..." but not <...>), pytest test fixture created with 12 tests covering else/fprintf/x=foo(a)/return foo(a)/real defs/real defs/quoted includes/angle includes, pyproject.toml dev dependency added
+- Tests: 12/12 passing
+- Checkpoint tag: checkpoint/step2
+- Follow-up:
+  - Step 3: cost function implementation
 ```
 
 ## Baseline
