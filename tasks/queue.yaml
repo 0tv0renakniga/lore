@@ -37,3 +37,58 @@ tasks:
       - Every cited file:line is correct (spot-check against test_codebase_clones/LANLGeoMag/AE8).
       - wiki/index.md and wiki/log.md are updated.
       - wiki/iterations/iter-<n>-result.json exists and validates.
+  - id: T002
+    title: "Write an observation page documenting the include relationships in AE8"
+    intent_keywords:
+      - AE8
+      - include
+      - header
+    scope: "test_codebase_clones/LANLGeoMag/AE8"
+    read_only: true
+    status: pending
+    required_page_glob: "wiki/pages/observations/*.md"
+    required_symbols:
+      - AE8_AP8_Flux
+    acceptance: |
+      - The observation page exists under wiki/pages/observations/ with valid SCHEMA.md front-matter.
+      - scripts/check_wiki_schema.py passes for the page.
+      - Every cited file:line is correct (spot-check against test_codebase_clones/LANLGeoMag/AE8).
+      - wiki/index.md and wiki/log.md are updated.
+      - wiki/iterations/iter-<n>-result.json exists and validates.
+  - id: T003
+    title: "Write an observation page about the Fortran TRARA implementations vs. C declarations"
+    intent_keywords:
+      - AE8
+      - Fortran
+      - TRARA
+    scope: "test_codebase_clones/LANLGeoMag/AE8"
+    read_only: true
+    status: pending
+    required_page_glob: "wiki/pages/observations/*.md"
+    required_symbols:
+      - TRARA1
+      - TRARA2
+    acceptance: |
+      - The observation page exists under wiki/pages/observations/ with valid SCHEMA.md front-matter.
+      - scripts/check_wiki_schema.py passes for the page.
+      - Every cited file:line is correct (spot-check against test_codebase_clones/LANLGeoMag/AE8).
+      - wiki/index.md and wiki/log.md are updated.
+      - wiki/iterations/iter-<n>-result.json exists and validates.
+  - id: T004
+    title: "Write an observation page about what radbelt.c does"
+    intent_keywords:
+      - AE8
+      - radbelt
+      - main program
+    scope: "test_codebase_clones/LANLGeoMag/AE8"
+    read_only: true
+    status: pending
+    required_page_glob: "wiki/pages/observations/*.md"
+    required_symbols:
+      - main
+    acceptance: |
+      - The observation page exists under wiki/pages/observations/ with valid SCHEMA.md front-matter.
+      - scripts/check_wiki_schema.py passes for the page.
+      - Every cited file:line is correct (spot-check against test_codebase_clones/LANLGeoMag/AE8).
+      - wiki/index.md and wiki/log.md are updated.
+      - wiki/iterations/iter-<n>-result.json exists and validates.

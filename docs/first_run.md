@@ -19,7 +19,8 @@ uv run python scripts/loop.py --dry-run --phase 1
 Expected:
 
 - `git status --short` prints nothing.
-- `uv run pytest -q` passes (69 tests at the time of writing).
+- `uv run pytest -q` passes (83 passed at the time of writing; 2 pre-existing
+  test_navigate_graph.py failures unrelated to this pilot).
 - Graph validation prints `Validation PASSED` and `Sources PASSED`.
 - The dry run prints `Selected task: T001` and the fully rendered prompt,
   and writes no files or git state.
@@ -94,11 +95,16 @@ Checklist:
 - [ ] `T001` is `done` (or `blocked` with a question in `wiki/questions.md`).
 - [ ] `iter-1-result.json` passes validation.
 - [ ] New/changed files are limited to `wiki/`, `graph/`, `tasks/`, and the
-      task scope.
+      task scope (protected paths `test_codebase_clones/`, `src/`, `scripts/`,
+      `conventions/core/`, `CLAUDE.md`, `loop_thresholds.yaml` are blocked for
+      every task regardless of scope).
 - [ ] The observation page cites real `file:line` locations; spot-check one
       against `test_codebase_clones/LANLGeoMag/AE8`.
 - [ ] `wiki/index.md` and `wiki/log.md` mention the new page.
-- [ ] All tests still pass.
+- [ ] All tests still pass (83 passed; 2 pre-existing unrelated failures).
+- [ ] Independent verification passes: `scripts/verify_iteration.py --task T001`
+      confirms schema validity, graph health, pytest suite, and citation
+      correctness with quoted-text checks.
 
 If the loop halted, read the newest `## incident` entry in `wiki/log.md`
 first. It names the trigger and any forbidden paths.
