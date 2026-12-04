@@ -69,14 +69,123 @@ def append_log(path: str | Path, event_type: str, title: str, body: list[str]) -
         handle.write("\n")
 
 
-def is_stub_command(command: str | None) -> bool:
+def is_stub_command(command: str | list[str] | None) -> bool:
     """Return True when the agent command is unset or the intentional stub."""
-    if not command or not str(command).strip():
+    if not command or (isinstance(command, str) and not command.strip()):
         return True
-    tokens = shlex.split(str(command))
+    tokens = normalize_agent_command(command)
     if not tokens:
         return True
     return tokens[0].lower() in {"stub", "true", "false"}
+
+
+def normalize_agent_command(command: str | list[str] | tuple[str, ...]) -> list[str]:
+    """Return a list-form command; strings are split without a shell."""
+    if isinstance(command, (list, tuple)):
+        return [str(part) for part in command]
+    return shlex.split(str(command))
+
+
+# Paths a loop iteration may modify. A task's own scope is allowed in addition.
+ALLOWED_PREFIXES = ("wiki/", "graph/", "tasks/", "prompts/")
+
+
+def git_changed_files(cwd: str | Path = REPO_ROOT) -> list[str]:
+    """Return tracked-modified, staged, and untracked paths in ``cwd``."""
+    result = subprocess.run(
+        ["git", "status", "--porcelain", "-uall"],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return []
+    paths: list[str] = []
+    for line in result.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        path = line[3:]
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1]
+        path = path.strip().strip('"')
+        if path:
+            paths.append(path)
+    return paths
+
+
+def is_allowed_path(path: str, task_scope: str = "") -> bool:
+    """Return True when ``path`` is inside an allowlisted prefix or task scope."""
+    candidate = path.strip().strip('"')
+    if candidate.startswith("./"):
+        candidate = candidate[2:]
+    prefixes = list(ALLOWED_PREFIXES)
+    if task_scope:
+        prefixes.append(task_scope.strip().rstrip("/") + "/")
+    for prefix in prefixes:
+        if candidate == prefix.rstrip("/") or candidate.startswith(prefix):
+            return True
+    return False
+
+
+def forbidden_dirty_files(
+    task_scope: str = "", cwd: str | Path = REPO_ROOT
+) -> list[str]:
+    """Return changed paths outside the checkpoint allowlist."""
+    return [
+        path
+        for path in git_changed_files(cwd)
+        if not is_allowed_path(path, task_scope)
+    ]
+
+
+def current_head(cwd: str | Path = REPO_ROOT) -> str:
+    """Return the current commit SHA, or an empty string on failure."""
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def changed_paths_since(sha: str, cwd: str | Path = REPO_ROOT) -> list[str]:
+    """Return paths changed since ``sha``, including untracked files."""
+    if not sha:
+        return git_changed_files(cwd)
+    paths: set[str] = set()
+    diff = subprocess.run(
+        ["git", "diff", "--name-only", sha],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if diff.returncode == 0:
+        paths.update(line for line in diff.stdout.splitlines() if line)
+    others = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard"],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if others.returncode == 0:
+        paths.update(line for line in others.stdout.splitlines() if line)
+    return sorted(paths)
+
+
+def forbidden_paths_since(
+    sha: str, task_scope: str = "", cwd: str | Path = REPO_ROOT
+) -> list[str]:
+    """Return paths changed since ``sha`` that the iteration may not touch."""
+    return [
+        path
+        for path in changed_paths_since(sha, cwd)
+        if not is_allowed_path(path, task_scope)
+    ]
 
 
 def blocking_questions(path: str | Path) -> list[str]:
@@ -172,6 +281,9 @@ def evaluate_result(result: dict, thresholds: dict) -> list[str]:
     breaches: list[str] = []
     if result.get("missing_result"):
         breaches.append("missing or invalid iteration result")
+    forbidden = result.get("forbidden_paths") or []
+    if forbidden:
+        breaches.append("forbidden paths modified: " + ", ".join(forbidden))
     test_failure_rate = float(result.get("test_failure_rate", 0.0) or 0.0)
     new_contradictions = int(result.get("new_contradictions", 0) or 0)
     reverify_failures = int(result.get("promotion_reverify_failures", 0) or 0)
@@ -262,24 +374,48 @@ def apply_iteration_result(state: dict, result: dict, thresholds: dict) -> dict:
 
 
 def run_agent(
-    command: str, prompt_file: Path, iteration: int, phase: int, intent: str = ""
+    command: str | list[str],
+    prompt_file: Path,
+    iteration: int,
+    phase: int,
+    intent: str = "",
+    cwd: str | Path = REPO_ROOT,
+    timeout: float | None = None,
 ) -> int:
-    """Invoke one fresh-context agent process."""
-    rendered = command.format(
-        prompt_file=str(prompt_file),
-        iteration=iteration,
-        phase=phase,
-        intent=intent,
-    )
-    result = subprocess.run(
-        shlex.split(rendered),
-        cwd=str(REPO_ROOT),
-        check=False,
-    )
+    """Invoke one fresh-context agent process without a shell."""
+    tokens = [
+        str(part).format(
+            prompt_file=str(prompt_file),
+            iteration=iteration,
+            phase=phase,
+            intent=intent,
+        )
+        for part in normalize_agent_command(command)
+    ]
+    if not tokens:
+        print("agent command is empty", file=sys.stderr)
+        return 127
+    try:
+        result = subprocess.run(
+            tokens,
+            cwd=str(cwd),
+            check=False,
+            shell=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        print(
+            f"agent timed out after {timeout} second(s); failing closed",
+            file=sys.stderr,
+        )
+        return 124
+    except FileNotFoundError as error:
+        print(f"agent command not found: {error}", file=sys.stderr)
+        return 127
     return result.returncode
 
 
-def create_checkpoint(iteration: int) -> bool:
+def create_checkpoint(iteration: int, cwd: str | Path = REPO_ROOT) -> bool:
     """Commit and tag checkpoint/iter-<n>; returns success."""
     tag = f"checkpoint/iter-{iteration}"
     commands = [
@@ -289,7 +425,7 @@ def create_checkpoint(iteration: int) -> bool:
     ]
     for command in commands:
         result = subprocess.run(
-            command, cwd=str(REPO_ROOT), capture_output=True, text=True, check=False
+            command, cwd=str(cwd), capture_output=True, text=True, check=False
         )
         if result.returncode != 0:
             print(f"checkpoint failed: {' '.join(command)}", file=sys.stderr)
@@ -328,7 +464,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prompt-dir", default=str(DEFAULT_PROMPT_DIR))
     parser.add_argument("--tasks", default=str(DEFAULT_TASKS))
     parser.add_argument("--prompt-template", default=str(DEFAULT_PROMPT_TEMPLATE))
+    parser.add_argument(
+        "--repo-root",
+        default=str(REPO_ROOT),
+        help="Repository whose git state the loop guards (default: this repo)",
+    )
     args = parser.parse_args(argv)
+    repo_root = Path(args.repo_root)
 
     thresholds = load_yaml(args.thresholds)
     state = load_yaml(args.state)
@@ -440,6 +582,27 @@ def main(argv: list[str] | None = None) -> int:
     template_path = Path(args.prompt_template)
     template = template_path.read_text(encoding="utf-8")
 
+    first_task = select_task(load_tasks(args.tasks))
+    first_scope = str(first_task.get("scope", "")) if first_task else ""
+    dirty = forbidden_dirty_files(first_scope, repo_root)
+    if dirty:
+        print(
+            "REFUSING TO START: uncommitted changes outside the checkpoint "
+            f"allowlist ({', '.join(ALLOWED_PREFIXES)}):",
+            file=sys.stderr,
+        )
+        for path in dirty:
+            print(f"  - {path}", file=sys.stderr)
+        print(
+            "Commit or revert these files, or add the task scope, before "
+            "running the loop.",
+            file=sys.stderr,
+        )
+        return 3
+
+    timeout = thresholds.get("iteration_timeout_seconds")
+    timeout = float(timeout) if timeout is not None else None
+
     for _ in range(max_iterations):
         tasks = load_tasks(args.tasks)
         task = select_task(tasks)
@@ -467,12 +630,15 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         print(f"\n--- Iteration {iteration} (task {task_id}) ---")
+        pre_sha = current_head(repo_root)
         return_code = run_agent(
-            str(command),
+            command,
             prompt_file,
             iteration,
             phase,
             intent=" ".join(str(key) for key in task.get("intent_keywords", [])),
+            cwd=repo_root,
+            timeout=timeout,
         )
         result = read_iteration_result(prompt_dir, iteration)
         if return_code != 0 or result is None:
@@ -490,6 +656,17 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 result = {"missing_result": True}
 
+        forbidden = forbidden_paths_since(
+            pre_sha, str(task.get("scope", "")), repo_root
+        )
+        if forbidden:
+            print(
+                "forbidden paths modified by the iteration: "
+                + ", ".join(forbidden),
+                file=sys.stderr,
+            )
+            result = {"forbidden_paths": forbidden}
+
         status = task_status_from_result(result)
         if status is not None:
             update_task_status(args.tasks, task_id, status)
@@ -499,20 +676,20 @@ def main(argv: list[str] | None = None) -> int:
 
         if outcome["action"] == "halt":
             save_yaml(args.state, state)
-            append_log(
-                args.log,
-                "incident",
-                "threshold halt",
-                [
-                    f"- Phase before/after: {outcome['from_phase']} -> {outcome['to_phase']}",
-                    f"- Trigger: {'; '.join(outcome['breaches'])}",
-                    "- Failed scope: iteration",
-                    f"- Restored checkpoint: {state.get('last_checkpoint') or 'none'}",
-                    "- Preserved state: none",
-                    "- Affected paths: wiki/phase.yaml, wiki/log.md",
-                    "- Follow-up: inspect the failing iteration; rerun after fixing.",
-                ],
-            )
+            body = [
+                f"- Phase before/after: {outcome['from_phase']} -> {outcome['to_phase']}",
+                f"- Trigger: {'; '.join(outcome['breaches'])}",
+                "- Failed scope: iteration",
+                f"- Restored checkpoint: {state.get('last_checkpoint') or 'none'}",
+                "- Preserved state: none",
+                "- Affected paths: wiki/phase.yaml, wiki/log.md",
+                "- Follow-up: inspect the failing iteration; rerun after fixing.",
+            ]
+            if forbidden:
+                body.insert(
+                    3, f"- Forbidden paths: {', '.join(forbidden)}"
+                )
+            append_log(args.log, "incident", "threshold halt", body)
             print(f"HALT: {'; '.join(outcome['breaches'])}")
             print(f"Phase demoted: {outcome['from_phase']} -> {outcome['to_phase']}")
             print("Rollback command (PRINT ONLY, not executed):")
@@ -537,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"PHASE PROMOTED: {outcome['from_phase']} -> {outcome['to_phase']}")
             phase = outcome["to_phase"]
 
-        if not create_checkpoint(iteration):
+        if not create_checkpoint(iteration, repo_root):
             save_yaml(args.state, state)
             return 1
         state["last_checkpoint"] = f"checkpoint/iter-{iteration}"

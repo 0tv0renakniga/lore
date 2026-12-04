@@ -395,3 +395,14 @@ The current phase is defined by the most recent `phase` event below.
 - Added `scripts/validate_result.py` for the six required result keys; invalid or missing results fail closed
 - `--dry-run` prints the rendered `T001` prompt and writes no files or git state
 - Tests: `tests/test_loop.py` (+6), `tests/test_validate_result.py` (8)
+
+## [2026-12-04T13:45:00Z] loop | iteration hardening
+
+- Phase: 1
+- `agent_command` accepts a YAML list (preferred) or a string; the loop normalizes to a token list and runs with `shell=False`
+- Per-iteration wall-clock limit: `iteration_timeout_seconds` (default 1800); timeout exits 124 and fails closed
+- Checkpoint allowlist: `wiki/`, `graph/`, `tasks/`, `prompts/`, plus the active task's `scope`
+- Pre-run refusal: uncommitted changes outside the allowlist exit 3 and name each file (`git status --porcelain -uall`)
+- Post-iteration guard: `git diff --name-only <pre-sha>` plus untracked files; any forbidden path halts and demotes one phase, logs the paths, and leaves the task pending
+- Added `--repo-root` so the guards are testable in a temporary git repository
+- Tests: +7 in `tests/test_loop.py`, including a fake agent that writes `src/evil.py` and proves the halt/demotion

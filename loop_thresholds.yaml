@@ -23,7 +23,14 @@ stale_claim_window: 5
 # Command used to launch one fresh-context agent iteration.
 # Placeholders: {prompt_file}, {iteration}, {phase}, {intent}
 #
+# Prefer a YAML list so the loop can exec it without a shell:
+#   agent_command: ["python", "-m", "opencode", "run", "--file", "{prompt_file}"]
+# A quoted string is split with shlex and also runs with shell=False.
+#
 # The value below is the intentional stub. The loop refuses to run outside
 # --dry-run while this stub is set. Replace it with the real launcher, e.g.:
 #   agent_command: "python -m opencode run --file {prompt_file}"
 agent_command: "stub"
+
+# Hard wall-clock limit for one agent iteration, in seconds.
+iteration_timeout_seconds: 1800
