@@ -1,6 +1,3 @@
-## 3. `wiki/questions.md`
-
-```markdown
 # Open Questions
 
 This file is the persistent queue for `skills/help-me/SKILL.md`.
@@ -13,22 +10,9 @@ Do not use this file as a generic to-do list. It is for missing context,
 organizational intent, business rules, historical rationale, or external
 constraints.
 
----
-
 ## Queue Rules
 
-1. Every question receives a stable ID:
-
-   ```text
-   Q-<YYYYMMDD>-<short-id>
-   ```plaintext
-
-   Example:
-
-   ```text
-   Q-20261204-checkout-retry-limit
-   ```plaintext
-
+1. Every question receives a stable ID: `Q-<YYYYMMDD>-<short-id>`.
 2. Phase behavior:
    - **Phase 1:** material ambiguities are blocking; ask synchronously.
    - **Phase 2:** queue questions and continue only independent work.
@@ -41,10 +25,20 @@ constraints.
 6. Questions resolved by code, tests, or git history move to
    **Superseded / Closed** with their grounding evidence.
 
----
-
 ## Blocking
 
-Questions that halt dependent work. In Phase 1, all material `help-me`
-questions generally begin here.
+<!-- Questions that halt dependent work. Replace _(none)_ with list items. -->
+_(none)_
 
+## Non-blocking
+
+<!-- Questions that can be worked around. Replace _(none)_ with list items. -->
+_(none)_
+
+## Answered
+
+_(none)_
+
+## Superseded / Closed
+
+_(none)_

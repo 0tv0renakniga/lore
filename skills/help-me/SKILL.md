@@ -95,8 +95,7 @@ design-choice
 user-experience
 compliance-or-policy
 priority-or-scope
-```plaintext
-
+```
 ### 3. Determine Whether It Blocks
 
 Ask:
@@ -127,8 +126,7 @@ Use this format:
   2. `<option B>` — <consequence>
 - **Question for you:** <one direct researchable question>
 - **Needed by:** <task/iteration or phase>
-```plaintext
-
+```
 Avoid vague prompts such as “What should this do?”
 
 ### 5. Act According to Phase
@@ -146,8 +144,7 @@ Log:
 - Task: <task>
 - Question ID: `<id>`
 - Status: awaiting answer
-```plaintext
-
+```
 #### Phase 2 or Phase 3
 
 Add the question to `wiki/questions.md`.

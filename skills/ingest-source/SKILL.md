@@ -94,8 +94,7 @@ inference      -- reasonable interpretation, not yet confirmed
 decision       -- explicit user/team direction
 question       -- unresolved uncertainty
 contradiction  -- conflicts with an existing claim
-```plaintext
-
+```
 Do not write broad summaries that obscure uncertainty.
 
 ### 4. Write or Update an Observation Page
@@ -104,20 +103,17 @@ Create or update a focused Markdown page in:
 
 ```text
 wiki/pages/observations/
-```plaintext
-
+```
 Use a stable descriptive filename:
 
 ```text
 <domain>-<topic>.md
-```plaintext
-
+```
 Example:
 
 ```text
 wiki/pages/observations/checkout-retry-behavior.md
-```plaintext
-
+```
 Use this page structure:
 
 ```markdown
@@ -147,8 +143,7 @@ Use this page structure:
 ## Open Questions
 
 - <question, if applicable>
-```plaintext
-
+```
 ### 5. Handle Contradictions Explicitly
 
 When a new claim conflicts with an existing one:
@@ -187,8 +182,7 @@ At minimum include:
 - Claims added: <count>
 - Contradictions flagged: <count>
 - Follow-up: <lint, help-me, promotion candidate, or none>
-```plaintext
-
+```
 ### 8. Decide the Next Action
 
 | Condition | Next action |

@@ -136,8 +136,7 @@ Use this response structure when appropriate:
 
 - `<path or identifier>` — <what it supports>
 - `<path or identifier>` — <what it supports>
-```plaintext
-
+```
 Keep the answer proportional to the request. Do not add a long report when
 the user asked a narrow factual question.
 
@@ -172,8 +171,7 @@ A successful query produces:
 | Page is stale | Re-verify before making a strong claim |
 | Source path is missing | Flag it in `wiki/log.md`; do not fabricate evidence |
 | Query exceeds context budget | Use index summaries, prioritize verified pages, and state scope limitations |
-```plaintext
-
+```
 ---
 
 ## 2. `skills/promote/SKILL.md`
@@ -212,8 +210,7 @@ Read tunable values from:
 
 ```text
 skills/promote/thresholds.yaml
-```plaintext
-
+```
 ## Inputs
 
 Required:
@@ -310,8 +307,7 @@ contradicted
 inconclusive
 stale
 unverifiable
-```plaintext
-
+```
 Record exact evidence, including paths, commands, result summaries, or commit
 hashes.
 
@@ -336,8 +332,7 @@ For confirmed candidates:
 
    ```text
    wiki/pages/verified/
-   ```plaintext
-
+   ```
 2. retain source references and verification date;
 3. mark the source observation as:
    - promoted;
@@ -372,8 +367,7 @@ Use this structure:
 ## Related Pages
 
 - [[wiki/pages/observations/<source-page>]]
-```plaintext
-
+```
 ### 5. Distill Behavioral Knowledge Carefully
 
 Only create or update `conventions/` or `skills/` when the verified knowledge
@@ -429,8 +423,7 @@ Append to `wiki/log.md`:
 - Convention/skill changes: <paths or none>
 - Graph changes: <node/edge identifiers or none>
 - Checkpoint tag: <tag>
-```plaintext
-
+```
 ### 8. Checkpoint
 
 For successful behavioral promotion:
@@ -441,8 +434,7 @@ For successful behavioral promotion:
 
 ```text
 checkpoint/promote-<YYYYMMDD-HHMM>
-```plaintext
-
+```
 Do not continue autonomous work until the checkpoint is confirmed.
 
 ## Output
@@ -466,8 +458,7 @@ A successful promotion produces:
 | Business intent cannot be derived from repo | Invoke `help-me` |
 | Promotion changes core convention | Require clean lint and checkpoint before phase advancement |
 | Promotion causes test/lint regression | Roll back via checkpoint skill and downgrade phase if threshold requires it |
-```plaintext
-
+```
 ---
 
 ## 3. `skills/promote/thresholds.yaml`

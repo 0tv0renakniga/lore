@@ -24,8 +24,7 @@ Read thresholds from:
 
 ```text
 skills/lint-wiki/thresholds.yaml
-```plaintext
-
+```
 ## Inputs
 
 Required:
@@ -112,8 +111,7 @@ contradicted
 inconclusive
 stale
 unverifiable
-```plaintext
-
+```
 Do not use a different wiki page as the sole re-verification source.
 
 ### E. Phase Safety Checks
@@ -242,8 +240,7 @@ Append:
 - Demotion triggered: yes | no
 - Required follow-up:
   - <item>
-```plaintext
-
+```
 ## Output
 
 A lint pass produces:

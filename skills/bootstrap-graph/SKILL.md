@@ -71,8 +71,7 @@ Optionally create a tree-only human digest:
 
 ```bash
 python utils/qad_gitingest.py <target-repo> docs/<repo>-tree.md
-```plaintext
-
+```
 This is for human inspection only. Do not pass it to
 `scripts/bootstrap_graph.py`.
 
@@ -88,8 +87,7 @@ Each included file must use this exact delimiter form:
 File: relative/path/to/file.ext
 ================================================
 <file contents>
-```plaintext
-
+```
 Use paths relative to the target repository root.
 
 Include source code, tests, relevant documentation, and small configuration
@@ -108,8 +106,7 @@ Run:
 
 ```bash
 python scripts/bootstrap_graph.py <content-dump-path> -o graph/nodes.generated.yaml
-```plaintext
-
+```
 Review the generated output for:
 
 - plausible node count;
@@ -137,8 +134,7 @@ After review, write the merged result to:
 
 ```text
 graph/nodes.yaml
-```plaintext
-
+```
 ### 5. Add Only Coarse Structural Edges
 
 Create initial edges only when their basis is objective:
@@ -170,8 +166,7 @@ Then use `skills/checkpoint/SKILL.md`:
 ```text
 commit message: chore: bootstrap graph seed
 tag: checkpoint/bootstrap
-```plaintext
-
+```
 ## Expected Output
 
 - Updated `graph/nodes.yaml`

@@ -4,8 +4,7 @@ This template defines the full-content dump format consumed by:
 
 ```bash
 python scripts/bootstrap_graph.py <content-dump-path> -o graph/nodes.yaml
-```plaintext
-
+```
 This format is separate from `utils/qad_gitingest.py`, which produces a
 tree-only digest for human review.
 
@@ -20,8 +19,7 @@ Every source file must be represented using this exact structure:
 File: relative/path/from/repository/root.ext
 ================================================
 <verbatim file contents>
-```plaintext
-
+```
 Example:
 
 ```text
@@ -43,8 +41,7 @@ File: docs/architecture.md
 ## Payment Flow
 
 The service validates a cart before creating a checkout session.
-```plaintext
-
+```
 The `File:` path must be:
 
 - relative to the target repository root;
@@ -67,8 +64,7 @@ pyproject.toml
 requirements*.txt
 Makefile
 small project configuration files
-```plaintext
-
+```
 ---
 
 ## Required Exclusions
@@ -99,8 +95,7 @@ coverage/
 *.key
 credentials*
 secrets*
-```plaintext
-
+```
 Also exclude large generated code, dependency lockfiles if they are not
 relevant to routing, and any file containing sensitive data.
 
@@ -116,8 +111,7 @@ Commit: abc1234
 Generated: 2026-12-04T01:07:00-08:00
 Included files: 18
 Excluded patterns: .git/, .venv/, __pycache__/, *.env
-```plaintext
-
+```
 `bootstrap_graph.py` ignores this preamble and begins parsing at the first
 `File:` delimiter.
 

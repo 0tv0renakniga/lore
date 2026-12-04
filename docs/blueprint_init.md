@@ -221,9 +221,9 @@ git tag checkpoint/<event-type>-<identifier>
 1. Identify last known-good tag:
      git tag --list "checkpoint/*" --sort=-creatordate | head -5
 2. Confirm failure scope:
-     - Single bad iteration → git reset --hard checkpoint/iter-<n-1>
-     - Bad promotion (conventions corrupted) → git reset --hard checkpoint/promote-<last-good>
-     - Cascading Phase 3 failure → git reset --hard checkpoint/phase-<prev>-<date>
+     - Single bad iteration → print `git reset --hard checkpoint/iter-<n-1>` (human/checkpoint skill executes it)
+     - Bad promotion (conventions corrupted) → print `git reset --hard checkpoint/promote-<last-good>`
+     - Cascading Phase 3 failure → print `git reset --hard checkpoint/phase-<prev>-<date>`
 3. After rollback:
      - Append incident entry to wiki/log.md (what failed, which tag restored)
      - Force-downgrade current phase by one level (Phase 3 → Phase 2, etc.)

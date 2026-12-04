@@ -27,6 +27,7 @@ Required:
 - `graph/nodes.yaml`
 - `graph/edges.yaml`
 - `conventions/core/invariants.md` (always loaded)
+- `domain` filter: `harness|target|both` (default: `both`)
 
 Optional:
 
@@ -36,7 +37,7 @@ Optional:
 
 ## Hard Rules
 
-1. Always load `conventions/core/invariants.md`.
+1. Always load `conventions/core/invariants.md` (domain: `harness`) first.
 2. Read metadata before reading full node bodies.
 3. Prefer verified nodes over unverified observations when both are relevant.
 4. Do not load a node merely because it exists or because it is adjacent.
@@ -46,157 +47,72 @@ Optional:
 7. If a graph node points to a missing file, do not fabricate its contents.
    Log the defect to `wiki/log.md` and use `skills/help-me/SKILL.md` if it
    materially blocks the task.
+8. Nodes with `domain: harness` are always included; nodes with `domain: target`
+   are included only when the `--domain` filter is `target` or `both`.
+9. The `--domain` flag defaults to `both`, meaning both harness and target nodes
+   are loaded.
 
 ## Procedure
 
-### 1. Anchor the Task
+### 0. Run the Traversal Script
 
-Identify:
+Use the script rather than hand-scanning the graph:
 
-- the task's explicit completion condition;
-- likely touched paths;
-- task type: implementation, bug fix, refactor, test repair, documentation,
-  ingestion, query, promotion, lint, or rollback;
-- relevant keywords from the task, errors, file names, and test names.
+```bash
+python scripts/navigate_graph.py \
+  --intent "<task intent / keywords>" \
+  --domain harness|target|both
+```
 
-Example anchor:
+It always loads `conventions/core/` (and `core: true` harness nodes), then
+walks the cheapest intent-relevant neighbours within the token budget, and
+prints the selected node IDs plus the total token cost. Cost weights live in
+`graph/config.yaml`; the implementation is `scripts/navigate_graph.py`, which
+imports `scripts/cost_function.py`.
 
-```text
-Task: Fix checkout button failing after payment validation error.
-Touched paths: src/checkout.py, tests/test_checkout.py
-Keywords: checkout, payment, validation, UI
-Completion: targeted tests pass; no unrelated behavior changes.
-```plaintext
+### 1. Load Metadata
 
-### 2. Load Graph Metadata Only
+Read `graph/nodes.yaml` and `graph/nodes.generated.yaml`, and check each node's
+`domain` field:
 
-Read:
+- If `--domain harness`: only load nodes with `domain: harness`
+- If `--domain target`: only load nodes with `domain: target`
+- If `--domain both` (default): load all nodes
 
-- `graph/nodes.yaml`
-- `graph/edges.yaml`
+Always include `conventions/core/invariants.md` regardless of domain filter,
+since it is the core invariants rule.
 
-Do not yet load every file referenced by matching nodes.
+### 2. Load Node Bodies
 
-Identify candidate nodes by matching:
+For each selected node:
 
-- exact file path;
-- filename;
-- directory;
-- node `triggers`;
-- task type;
-- symbol name;
-- relevant error/test keywords.
+- If the node's `file:` target exists, load and display its contents.
+- If the file does not exist, log a defect to `wiki/log.md` and continue.
+- If the node's `kind` is `skill` or `convention`, display the `summary` field
+  rather than the full file body (unless explicitly requested).
 
-Always include:
+### 3. Follow Edges
 
-```text
-core-invariants
-navigate-skill
-```plaintext
+For each loaded node, inspect its `edges:` list (or inline `edges` in the node).
 
-### 3. Score Candidates
+- Follow `requires` edges to load dependent nodes (respecting the domain filter).
+- Follow `applies_to` edges to load scoping nodes.
+- Do not follow edges that would load nodes outside the domain filter.
 
-For each candidate node, estimate a priority score:
+### 4. Act on Sufficient Constraints
 
-$
-\text{Cost}(u \rightarrow v) =
-\alpha \cdot \text{TokenCost}(v)
-+ \beta \cdot \text{SlopePenalty}(v)
-- \gamma \cdot \text{Confidence}(v)
-- \delta \cdot \text{IntentAlignment}(v)
-$
+When the loaded nodes provide enough information to answer the task intent:
 
-Use these practical defaults until pilot calibration replaces them:
+- Stop loading additional nodes.
+- Record the final summary.
+- Evict task-specific context from memory.
 
-| Factor | Practical interpretation |
-|---|---|
-| `TokenCost` | Prefer smaller rules/pages when equally relevant |
-| `SlopePenalty` | `flat = 0`, `downhill = -1`, `uphill = +2` |
-| `Confidence` | Prefer `verified: true`; unverified observations need stronger task alignment |
-| `IntentAlignment` | Strongly favor exact path, symbol, test, or domain matches |
+### 5. Evict and Summarize
 
-A node can be loaded despite high cost when it is explicitly required by an
-already-loaded node or when it directly resolves a blocking uncertainty.
+After sub-task completion:
 
-### 4. Hydrate the Minimum Sufficient Set
+- Evict all task-specific context from memory.
+- Retain only core conventions (`conventions/core/invariants.md`) plus the
+  final task summary recorded on disk.
+- If any defects were logged during navigation, append them to `wiki/log.md`.
 
-Read the full contents only of:
-
-1. `conventions/core/invariants.md`;
-2. the lowest-cost, high-alignment nodes;
-3. required dependencies declared by `requires` relationships;
-4. a specific wiki observation only if verified rules and source code do not
-   resolve the relevant uncertainty.
-
-Track loaded nodes in the current iteration record:
-
-```markdown
-### Navigation Record
-
-- Task: `<task summary>`
-- Anchor paths: `<paths>`
-- Loaded nodes:
-  - `<node-id>` — `<reason>`
-- Skipped high-cost nodes:
-  - `<node-id>` — `<reason>`
-- Unresolved routing gaps:
-  - `<gap, if any>`
-```plaintext
-
-Append this record to the current iteration section in `wiki/log.md`.
-
-### 5. Expand Only When Justified
-
-Expand to a neighbor only if at least one condition holds:
-
-- the current node explicitly `requires` it;
-- current tests/errors point to its path or trigger;
-- it resolves an identified ambiguity;
-- it contains a relevant safety constraint;
-- the task scope has demonstrably entered that subsystem.
-
-Do **not** expand solely because a node is connected in the graph.
-
-### 6. Halt Early
-
-Stop graph traversal when all are true:
-
-- applicable invariants and conventions are loaded;
-- task scope is understood enough to begin work;
-- no known required edge remains unexplored;
-- remaining candidates have lower relevance than their context cost.
-
-Proceed with the active task loop.
-
-## Output
-
-The output of navigation is not a prose answer. It is:
-
-1. a minimal active-context set;
-2. a recorded Navigation Record in `wiki/log.md`;
-3. a list of unresolved ambiguities, if any;
-4. a decision to either:
-   - proceed with the task;
-   - invoke another specific skill;
-   - invoke `help-me`; or
-   - halt because a required file/constraint is missing.
-
-## Eviction
-
-At sub-task completion:
-
-- retain only `conventions/core/` knowledge;
-- preserve findings by writing them to `wiki/pages/observations/` or
-  `wiki/log.md`;
-- do not rely on chat context as persistent memory;
-- re-run this skill if the next task has a different anchor.
-
-## Failure Handling
-
-| Condition | Action |
-|---|---|
-| Matching graph node has missing file | Log it; do not invent content |
-| No graph node matches the task | Use source paths/tests as temporary anchors; create a candidate graph-update observation |
-| Graph has contradictory edges/rules | Invoke `skills/lint-wiki/SKILL.md` before relying on the disputed rule |
-| Ambiguity could change implementation direction | Invoke `skills/help-me/SKILL.md` according to current phase |
-| Navigation exceeds context budget | Keep core + highest-alignment nodes; defer lower-priority nodes and log the truncation |

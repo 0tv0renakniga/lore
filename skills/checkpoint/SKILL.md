@@ -42,8 +42,17 @@ Run:
 | Promotion | `checkpoint/promote-<YYYYMMDD-HHMM>` |
 | Phase transition | `checkpoint/phase-<n>-<YYYYMMDD-HHMM>` |
 | Clean lint | `checkpoint/lint-clean-<YYYYMMDD-HHMM>` |
+| Development milestone | `checkpoint/dev-step-<n>` |
 
 Use a timezone-consistent timestamp. Do not reuse a tag name.
+
+### Dev tags vs loop tags
+
+`checkpoint/iter-<n>`, `checkpoint/promote-*`, and `checkpoint/phase-*` are
+**loop tags**: `scripts/loop.py` creates them automatically around real agent
+iterations. `checkpoint/dev-step-<n>` tags are **development milestones**
+created by a human or coding agent while building the harness itself. They are
+not evidence that a loop iteration ran. Keep the two classes distinct.
 
 ## Create a Checkpoint
 
@@ -55,8 +64,7 @@ Run:
 git status
 git branch --show-current
 git log -1 --oneline
-```plaintext
-
+```
 Confirm:
 
 - repository is correct;
@@ -69,8 +77,7 @@ Confirm:
 ```bash
 git add -A
 git commit -m "<event-type>: <short accurate description>"
-```plaintext
-
+```
 Examples:
 
 ```text
@@ -78,15 +85,13 @@ chore: bootstrap graph seed
 iteration: repair checkout validation failure
 promote: verify retry behavior convention
 phase: transition to phase 2
-```plaintext
-
+```
 ### 3. Tag
 
 ```bash
 git tag -a checkpoint/<event>-<identifier> -m "<description>"
 git show --no-patch checkpoint/<event>-<identifier>
-```plaintext
-
+```
 Record the confirmed tag in `wiki/log.md`.
 
 ## Rollback Procedure
@@ -108,15 +113,13 @@ List recent checkpoints:
 
 ```bash
 git tag --list "checkpoint/*" --sort=-creatordate
-```plaintext
-
+```
 Inspect a candidate checkpoint:
 
 ```bash
 git show --no-patch <tag>
 git diff <tag>..HEAD --stat
-```plaintext
-
+```
 ### 3. Preserve Current State
 
 Before destructive reset:
@@ -124,14 +127,12 @@ Before destructive reset:
 ```bash
 git status
 git diff > /tmp/switchback-pre-rollback.diff
-```plaintext
-
+```
 If there are uncommitted changes that must remain available:
 
 ```bash
 git stash push -u -m "pre-rollback <incident-id>"
-```plaintext
-
+```
 ### 4. Reset to Last Known-Good Tag
 
 Only after confirming the intended tag:
@@ -140,8 +141,7 @@ Only after confirming the intended tag:
 git reset --hard <checkpoint-tag>
 git status
 git log -1 --oneline
-```plaintext
-
+```
 Do not force-push shared branches without explicit human authorization.
 
 ### 5. Recover System State
@@ -168,8 +168,7 @@ After rollback:
 - Affected paths/pages: <list>
 - Follow-up:
   - <lint, help-me, manual review, new task>
-```plaintext
-
+```
 ## Output
 
 A successful checkpoint operation produces:

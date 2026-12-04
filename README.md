@@ -104,11 +104,20 @@ Phase transitions are evidence-gated (e.g., ≥K consecutive iterations with zer
 Before the first loop runs, the repo needs a deterministic initial graph — not an LLM-derived one, so it's reproducible and diffable:
 
 ```bash
-gitingest ./src -o digest.txt
-python scripts/bootstrap_graph.py digest.txt -o graph/nodes.yaml
+python utils/qad_gitingest.py --content \
+  --scope-file graph/pilot_scope.yaml \
+  --root test_codebase_clones/LANLGeoMag \
+  -o /tmp/opencode/AE8_dump.txt
+python scripts/bootstrap_graph.py /tmp/opencode/AE8_dump.txt -o /tmp/opencode/AE8_nodes.yaml
+python scripts/merge_graph_nodes.py --source /tmp/opencode/AE8_nodes.yaml
+python scripts/validate_graph.py
 ```
 
-`bootstrap_graph.py` uses plain regex (`^def `, `^class `, `^#`) to partition the digest into nodes — zero LLM calls, same input always produces the same seed graph.
+`bootstrap_graph.py` uses deterministic regex/brace tracking to partition the
+dump into nodes for C/C++, Python, Fortran, and Markdown — zero LLM calls, same
+input always produces the same seed graph. Generated `code`/`doc` nodes live in
+the gitignored `graph/nodes.generated.yaml`; `graph/nodes.yaml` and
+`graph/edges.yaml` are agent-authored and never rewritten by a merge.
 
 ---
 
@@ -123,7 +132,7 @@ Every meaningful event is git-tagged, not just committed:
 | Promotion (wiki → conventions) | `checkpoint/promote-<timestamp>` |
 | Phase transition | `checkpoint/phase-<n>-<date>` |
 
-If a Phase 3 overnight run breaches a failure threshold (test failure rate, new contradictions, promotion re-verification failures), the loop halts, rolls back via `git reset --hard` to the last good checkpoint, automatically downgrades one phase, and logs the incident — rather than compounding a bad promotion across unattended hours.
+If a Phase 3 overnight run breaches a failure threshold (test failure rate, new contradictions, promotion re-verification failures), the loop halts, automatically downgrades one phase, logs the incident, and prints the rollback command. The loop driver never executes `git reset --hard` itself; a human or the checkpoint skill performs the rollback after inspecting the incident.
 
 ---
 

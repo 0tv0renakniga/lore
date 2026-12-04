@@ -15,6 +15,9 @@ dev-dependencies = [
 [project.scripts]
 lore = "lore:main"
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
 build-backend = "uv_build"
