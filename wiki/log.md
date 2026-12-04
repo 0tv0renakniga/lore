@@ -303,3 +303,24 @@ The current phase is defined by the most recent `phase` event below.
 - Checkpoint tag: `checkpoint/bootstrap`
 - Follow-up:
   - Phase 1 work may begin only after `agent_command` is set to a real launcher.
+
+## [2026-12-04T11:06:18Z] incident | simulated failure halt
+
+- Phase before/after: 3 -> 2
+- Trigger: simulated_failure (test_failure_rate 100% >= 20%)
+- Failed scope: loop
+- Restored checkpoint: none
+- Preserved state: none
+- Affected paths: wiki/phase.yaml, wiki/log.md
+- Follow-up: inspect the failing iteration; rerun after fixing.
+
+
+## [2026-12-04T11:07:00Z] incident | demotion simulation state restored
+
+- Phase before/after: 2 -> 1
+- Trigger: acceptance test cleanup
+- Failed scope: none
+- Restored checkpoint: `checkpoint/bootstrap`
+- Preserved state: simulated incident above retained for evidence
+- Affected paths: `wiki/phase.yaml`
+- Follow-up: none; Phase 1 remains the operating phase until a real gate is passed.
