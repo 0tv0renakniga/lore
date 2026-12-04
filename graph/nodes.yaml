@@ -1,26 +1,23 @@
-# graph/nodes.yaml
-#
-# Agent-authored, immutable-by-merge nodes. Generated code/doc nodes live in
-# graph/nodes.generated.yaml and are replaced by scripts/merge_graph_nodes.py.
-#
-# Schema: id, layer, kind, file, domain, token_cost, summary, triggers,
-# slope_from_root, verified, edges. `core: true` nodes are always loaded by
-# scripts/navigate_graph.py.
-
 - id: core-invariants
   layer: conventions/core
   kind: rule
   file: conventions/core/invariants.md
   domain: harness
   token_cost: 988
-  summary: Hard, always-loaded invariants for source boundaries, verification, checkpoints, phases, context, and honesty.
-  triggers: [invariant, safety, rollback, phase, promotion, context]
+  summary: Hard, always-loaded invariants for source boundaries, verification, checkpoints,
+    phases, context, and honesty.
+  triggers:
+  - invariant
+  - safety
+  - rollback
+  - phase
+  - promotion
+  - context
   slope_from_root: flat
   verified: true
   core: true
   last_confirmed: '2026-12-04'
   edges: []
-
 - id: navigate-skill
   layer: skill
   kind: procedure
@@ -28,35 +25,43 @@
   domain: harness
   token_cost: 874
   summary: Select the minimum-cost set of rules and wiki pages for the current task.
-  triggers: [navigate, context, routing, token-budget]
+  triggers:
+  - navigate
+  - context
+  - routing
+  - token-budget
   slope_from_root: flat
   verified: true
   core: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
-
+  - target: core-invariants
+    relation: requires
+    weight: flat
 - id: bootstrap-graph-skill
   layer: skill
   kind: procedure
   file: skills/bootstrap-graph/SKILL.md
   domain: harness
   token_cost: 1518
-  summary: Create a deterministic seed graph from a full-content dump before agentic work begins.
-  triggers: [bootstrap, graph, seed, parser, ingest]
+  summary: Create a deterministic seed graph from a full-content dump before agentic
+    work begins.
+  triggers:
+  - bootstrap
+  - graph
+  - seed
+  - parser
+  - ingest
   slope_from_root: flat
   verified: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
-    - target: checkpoint-skill
-      relation: requires
-      weight: flat
-
+  - target: core-invariants
+    relation: requires
+    weight: flat
+  - target: checkpoint-skill
+    relation: requires
+    weight: flat
 - id: checkpoint-skill
   layer: skill
   kind: procedure
@@ -64,15 +69,19 @@
   domain: harness
   token_cost: 1140
   summary: Commit and tag recoverable checkpoints; recover without deleting history.
-  triggers: [checkpoint, commit, tag, rollback, recovery]
+  triggers:
+  - checkpoint
+  - commit
+  - tag
+  - rollback
+  - recovery
   slope_from_root: flat
   verified: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
-
+  - target: core-invariants
+    relation: requires
+    weight: flat
 - id: help-me-skill
   layer: skill
   kind: procedure
@@ -80,84 +89,342 @@
   domain: harness
   token_cost: 1341
   summary: Queue or escalate ambiguities according to the phase-gated help-me policy.
-  triggers: [help-me, question, ambiguity, blocking, escalation]
+  triggers:
+  - help-me
+  - question
+  - ambiguity
+  - blocking
+  - escalation
   slope_from_root: flat
   verified: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
-
+  - target: core-invariants
+    relation: requires
+    weight: flat
 - id: ingest-source-skill
   layer: skill
   kind: procedure
   file: skills/ingest-source/SKILL.md
   domain: harness
   token_cost: 1420
-  summary: Read a source and integrate durable findings into wiki pages and graph metadata.
-  triggers: [ingest, source, wiki, observation, evidence]
+  summary: Read a source and integrate durable findings into wiki pages and graph
+    metadata.
+  triggers:
+  - ingest
+  - source
+  - wiki
+  - observation
+  - evidence
   slope_from_root: flat
   verified: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
-
+  - target: core-invariants
+    relation: requires
+    weight: flat
 - id: lint-wiki-skill
   layer: skill
   kind: procedure
   file: skills/lint-wiki/SKILL.md
   domain: harness
   token_cost: 1810
-  summary: Health-check wiki claims for contradictions, staleness, orphans, and schema defects.
-  triggers: [lint, wiki, contradiction, stale, schema, health]
+  summary: Health-check wiki claims for contradictions, staleness, orphans, and schema
+    defects.
+  triggers:
+  - lint
+  - wiki
+  - contradiction
+  - stale
+  - schema
+  - health
   slope_from_root: flat
   verified: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
-    - target: checkpoint-skill
-      relation: requires
-      weight: flat
-
+  - target: core-invariants
+    relation: requires
+    weight: flat
+  - target: checkpoint-skill
+    relation: requires
+    weight: flat
 - id: promote-skill
   layer: skill
   kind: procedure
   file: skills/promote/SKILL.md
   domain: harness
   token_cost: 630
-  summary: Evidence-gated promotion of repeated observations into verified conventions or skills.
-  triggers: [promote, observation, convention, verification, repeat-count, phase-gate]
+  summary: Evidence-gated promotion of repeated observations into verified conventions
+    or skills.
+  triggers:
+  - promote
+  - observation
+  - convention
+  - verification
+  - repeat-count
+  - phase-gate
   slope_from_root: flat
   verified: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
-    - target: lint-wiki-skill
-      relation: requires
-      weight: flat
-    - target: checkpoint-skill
-      relation: requires
-      weight: flat
-
+  - target: core-invariants
+    relation: requires
+    weight: flat
+  - target: lint-wiki-skill
+    relation: requires
+    weight: flat
+  - target: checkpoint-skill
+    relation: requires
+    weight: flat
 - id: query-wiki-skill
   layer: skill
   kind: procedure
   file: skills/query-wiki/SKILL.md
   domain: harness
   token_cost: 4187
-  summary: Answer questions from wiki pages using index-driven lookup and explicit evidence.
-  triggers: [query, wiki, answer, search, index]
+  summary: Answer questions from wiki pages using index-driven lookup and explicit
+    evidence.
+  triggers:
+  - query
+  - wiki
+  - answer
+  - search
+  - index
   slope_from_root: flat
   verified: true
   last_confirmed: '2026-12-04'
   edges:
-    - target: core-invariants
-      relation: requires
-      weight: flat
+  - target: core-invariants
+    relation: requires
+    weight: flat
+- id: AE8/AE8_Fmt.c::main
+  layer: code
+  kind: function
+  file: AE8/AE8_Fmt.c
+  line: 12
+  domain: target
+  token_cost: 1
+  summary: main(){
+  triggers:
+  - AE8_Fmt.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.c::include:Lgm_AE8_AP8.h
+  layer: code
+  kind: include
+  file: AE8/Lgm_AE8_AP8.c
+  line: 164
+  domain: target
+  token_cost: 6
+  summary: '#include "Lgm_AE8_AP8.h"'
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.c::AE8_AP8_Flux
+  layer: code
+  kind: function
+  file: AE8/Lgm_AE8_AP8.c
+  line: 177
+  domain: target
+  token_cost: 23
+  summary: double  AE8_AP8_Flux( double L, double BB0, int MODEL, int FLUXTYPE, double
+    E1, double E2 ) {
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.c::TRARA1
+  layer: code
+  kind: function
+  file: AE8/Lgm_AE8_AP8.c
+  line: 379
+  domain: target
+  token_cost: 23
+  summary: void TRARA1( int DESCR[], int MAP[], double FL, double BB0, double E[],
+    double F[], int N ) {
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.c::TRARA2
+  layer: code
+  kind: function
+  file: AE8/Lgm_AE8_AP8.c
+  line: 486
+  domain: target
+  token_cost: 15
+  summary: double  TRARA2( int MAP[], int IL, int IB, double FISTEP ) {
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::TRARA1
+  layer: code
+  kind: function-declaration
+  file: AE8/Lgm_AE8_AP8.h
+  line: 5000
+  domain: target
+  token_cost: 23
+  summary: void TRARA1( int DESCR[], int MAP[], double FL, double BB0, double E[],
+    double F[], int N );
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::TRARA2
+  layer: code
+  kind: function-declaration
+  file: AE8/Lgm_AE8_AP8.h
+  line: 5001
+  domain: target
+  token_cost: 14
+  summary: double  TRARA2( int MAP[], int IL, int IB, double FISTEP );
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::AE8_AP8_Flux
+  layer: code
+  kind: function-declaration
+  file: AE8/Lgm_AE8_AP8.h
+  line: 5002
+  domain: target
+  token_cost: 23
+  summary: double  AE8_AP8_Flux( double L, double BB0, int MODEL, int FLUXTYPE, double
+    E1, double E2 );
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/puke.c::TRARA1
+  layer: code
+  kind: function
+  file: AE8/puke.c
+  line: 33
+  domain: target
+  token_cost: 23
+  summary: void TRARA1( int DESCR[], int MAP[], double FL, double BB0, double E[],
+    double F[], int N ) {
+  triggers:
+  - puke.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/puke.c::TRARA2
+  layer: code
+  kind: function
+  file: AE8/puke.c
+  line: 140
+  domain: target
+  token_cost: 15
+  summary: double  TRARA2( int MAP[], int IL, int IB, double FISTEP ) {
+  triggers:
+  - puke.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/radbelt.c::include:Lgm_AE8.h
+  layer: code
+  kind: include
+  file: AE8/radbelt.c
+  line: 152
+  domain: target
+  token_cost: 5
+  summary: '#include "Lgm_AE8.h"'
+  triggers:
+  - data
+  - radbelt.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/radbelt.c::TRARA1
+  layer: code
+  kind: function-declaration
+  file: AE8/radbelt.c
+  line: 156
+  domain: target
+  token_cost: 23
+  summary: void TRARA1( int DESCR[], int MAP[], double FL, double BB0, double E[],
+    double F[], int N );
+  triggers:
+  - data
+  - radbelt.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/radbelt.c::main
+  layer: code
+  kind: function
+  file: AE8/radbelt.c
+  line: 159
+  domain: target
+  token_cost: 3
+  summary: int main (){
+  triggers:
+  - data
+  - radbelt.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.c::TRARA2
+  layer: code
+  kind: function
+  file: AE8/trmfun.c
+  line: 188
+  domain: target
+  token_cost: 15
+  summary: double  TRARA2( int MAP[], int IL, int IB, double FISTEP ) {
+  triggers:
+  - trmfun.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.c::TRARA1
+  layer: code
+  kind: function
+  file: AE8/trmfun.c
+  line: 41
+  domain: target
+  token_cost: 23
+  summary: void TRARA1( int DESCR[], int MAP[], double FL, double BB0, double E[],
+    double F[], int N ) {
+  triggers:
+  - trmfun.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.for::TRARA1
+  layer: code
+  kind: subroutine
+  file: AE8/trmfun.for
+  line: 9
+  domain: target
+  token_cost: 18
+  summary: SUBROUTINE TRARA1(DESCR,MAP,FL,BB0,E,F,N)
+  triggers:
+  - trmfun.for
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.for::TRARA2
+  layer: code
+  kind: function
+  file: AE8/trmfun.for
+  line: 118
+  domain: target
+  token_cost: 18
+  summary: FUNCTION TRARA2(MAP,IL,IB)
+  triggers:
+  - trmfun.for
+  slope_from_root: flat
+  verified: false
+  edges: []

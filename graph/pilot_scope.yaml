@@ -21,5 +21,5 @@ bootstrap:
   # Intermediate content dump and staging nodes; stored outside the repository.
   content_dump: /tmp/opencode/AE8_dump.txt
   staging_nodes: /tmp/opencode/AE8_nodes.yaml
-  # Final generated layer (gitignored), written by merge_graph_nodes.py.
-  output: graph/nodes.generated.yaml
+  # Canonical merged graph written by merge_graph_nodes.py.
+  output: graph/nodes.yaml

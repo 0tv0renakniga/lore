@@ -324,3 +324,16 @@ The current phase is defined by the most recent `phase` event below.
 - Preserved state: simulated incident above retained for evidence
 - Affected paths: `wiki/phase.yaml`
 - Follow-up: none; Phase 1 remains the operating phase until a real gate is passed.
+
+## [2026-12-04T11:20:00Z] incident | canonical graph location corrected
+
+- Phase before/after: 1 -> 1
+- Trigger: audit requirement that AE8 target nodes appear in `graph/nodes.yaml`
+- Failed scope: none
+- Restored checkpoint: `checkpoint/bootstrap`
+- Preserved state: prior log entries retained
+- Affected paths: `graph/nodes.yaml`, `scripts/merge_graph_nodes.py`, `tests/test_merge_graph_nodes.py`
+- Correction:
+  - `graph/nodes.yaml` is now the canonical merged graph (immutable harness nodes + current generated code/doc nodes). `graph/nodes.generated.yaml` is no longer read by default; staging files stay in `/tmp/opencode`.
+  - The bootstrap merge above is re-applied to `graph/nodes.yaml`; counts are recorded in the final report.
+- Follow-up: none.

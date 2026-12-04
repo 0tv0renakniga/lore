@@ -45,22 +45,22 @@ def immutable_nodes():
     ]
 
 
-def generated_nodes(count=2):
+def generated_nodes(*ids):
     return [
         {
-            "id": f"target-{index}",
+            "id": node_id,
             "layer": "code",
             "kind": "function",
-            "file": f"AE8/file{index}.c",
+            "file": f"AE8/{node_id}.c",
             "domain": "target",
             "token_cost": 20,
-            "summary": f"target {index}",
+            "summary": node_id,
             "triggers": ["ae8"],
             "slope_from_root": "flat",
             "verified": False,
             "edges": [],
         }
-        for index in range(count)
+        for node_id in ids
     ]
 
 
@@ -68,111 +68,103 @@ def write_yaml(path: Path, data):
     path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 
-def test_merge_never_modifies_immutable_nodes_or_edges(tmp_path, monkeypatch):
-    monkeypatch.setattr(merge_module, "git_is_dirty", lambda *args, **kwargs: False)
+def setup_paths(tmp_path, current, source):
     nodes_path = tmp_path / "nodes.yaml"
     edges_path = tmp_path / "edges.yaml"
     source_path = tmp_path / "source.yaml"
-    generated_path = tmp_path / "nodes.generated.yaml"
-
-    write_yaml(nodes_path, immutable_nodes())
+    write_yaml(nodes_path, current)
     edges_path.write_text("edges:\n  - from: navigate-skill\n    to: core-invariants\n", encoding="utf-8")
-    write_yaml(source_path, generated_nodes())
+    write_yaml(source_path, source)
+    return nodes_path, edges_path, source_path
 
-    nodes_before = nodes_path.read_bytes()
+
+def test_merge_preserves_immutable_nodes_and_edges(tmp_path, monkeypatch):
+    monkeypatch.setattr(merge_module, "git_is_dirty", lambda *args, **kwargs: False)
+    nodes_path, edges_path, source_path = setup_paths(
+        tmp_path, immutable_nodes(), generated_nodes("target-0")
+    )
     edges_before = edges_path.read_bytes()
 
-    merge_graph(
-        nodes_path=nodes_path,
-        generated_path=generated_path,
-        edges_path=edges_path,
-        source_path=source_path,
-        allow_dirty=True,
-    )
+    merge_graph(nodes_path=nodes_path, source_path=source_path, edges_path=edges_path, allow_dirty=True)
 
-    assert nodes_path.read_bytes() == nodes_before
+    merged = yaml.safe_load(nodes_path.read_text(encoding="utf-8"))
+    merged_by_id = {node["id"]: node for node in merged}
+    for original in immutable_nodes():
+        assert merged_by_id[original["id"]] == original
     assert edges_path.read_bytes() == edges_before
-    merged = yaml.safe_load(generated_path.read_text(encoding="utf-8"))
-    assert {node["id"] for node in merged} == {"target-0", "target-1"}
-    assert all(node["domain"] == "target" for node in merged)
+    assert set(merged_by_id) == {"core-invariants", "navigate-skill", "target-0"}
 
 
 def test_merging_twice_is_byte_identical(tmp_path, monkeypatch):
     monkeypatch.setattr(merge_module, "git_is_dirty", lambda *args, **kwargs: False)
-    nodes_path = tmp_path / "nodes.yaml"
-    edges_path = tmp_path / "edges.yaml"
-    source_path = tmp_path / "source.yaml"
-    generated_path = tmp_path / "nodes.generated.yaml"
+    nodes_path, edges_path, source_path = setup_paths(
+        tmp_path, immutable_nodes(), generated_nodes("target-0", "target-1")
+    )
 
-    write_yaml(nodes_path, immutable_nodes())
-    edges_path.write_text("edges: []\n", encoding="utf-8")
-    write_yaml(source_path, generated_nodes())
-
-    merge_graph(nodes_path, generated_path, edges_path, source_path, allow_dirty=True)
-    first = generated_path.read_bytes()
-    merge_graph(nodes_path, generated_path, edges_path, source_path, allow_dirty=True)
-    second = generated_path.read_bytes()
+    merge_graph(nodes_path, source_path, edges_path, allow_dirty=True)
+    first = nodes_path.read_bytes()
+    merge_graph(nodes_path, source_path, edges_path, allow_dirty=True)
+    second = nodes_path.read_bytes()
 
     assert first == second
 
 
 def test_dry_run_reports_counts_without_writing(tmp_path, monkeypatch):
     monkeypatch.setattr(merge_module, "git_is_dirty", lambda *args, **kwargs: False)
-    nodes_path = tmp_path / "nodes.yaml"
-    edges_path = tmp_path / "edges.yaml"
-    source_path = tmp_path / "source.yaml"
-    generated_path = tmp_path / "nodes.generated.yaml"
-
-    write_yaml(nodes_path, immutable_nodes())
-    edges_path.write_text("edges: []\n", encoding="utf-8")
-    write_yaml(source_path, generated_nodes(3))
+    nodes_path, edges_path, source_path = setup_paths(
+        tmp_path, immutable_nodes(), generated_nodes("target-0", "target-1", "target-2")
+    )
+    before = nodes_path.read_bytes()
 
     summary = merge_graph(
-        nodes_path, generated_path, edges_path, source_path, dry_run=True, allow_dirty=True
+        nodes_path, source_path, edges_path, dry_run=True, allow_dirty=True
     )
     assert summary["added"] == 3
     assert summary["removed"] == 0
     assert summary["unchanged"] == 0
-    assert not generated_path.exists()
+    assert nodes_path.read_bytes() == before
 
-    merge_graph(nodes_path, generated_path, edges_path, source_path, allow_dirty=True)
+    merge_graph(nodes_path, source_path, edges_path, allow_dirty=True)
     second = merge_graph(
-        nodes_path, generated_path, edges_path, source_path, dry_run=True, allow_dirty=True
+        nodes_path, source_path, edges_path, dry_run=True, allow_dirty=True
     )
     assert second["added"] == 0
     assert second["unchanged"] == 3
 
 
+def test_stale_generated_nodes_are_removed(tmp_path, monkeypatch):
+    monkeypatch.setattr(merge_module, "git_is_dirty", lambda *args, **kwargs: False)
+    current = immutable_nodes() + generated_nodes("old-0", "old-1")
+    nodes_path, edges_path, source_path = setup_paths(
+        tmp_path, current, generated_nodes("new-0")
+    )
+
+    summary = merge_graph(nodes_path, source_path, edges_path, allow_dirty=True)
+
+    assert summary["added"] == 1
+    assert summary["removed"] == 2
+    merged = yaml.safe_load(nodes_path.read_text(encoding="utf-8"))
+    assert {node["id"] for node in merged if node["layer"] == "code"} == {"new-0"}
+
+
 def test_refuses_dirty_tree_without_allow_dirty(tmp_path, monkeypatch):
     monkeypatch.setattr(merge_module, "git_is_dirty", lambda *args, **kwargs: True)
-    nodes_path = tmp_path / "nodes.yaml"
-    edges_path = tmp_path / "edges.yaml"
-    source_path = tmp_path / "source.yaml"
-    generated_path = tmp_path / "nodes.generated.yaml"
-    write_yaml(nodes_path, immutable_nodes())
-    edges_path.write_text("edges: []\n", encoding="utf-8")
-    write_yaml(source_path, generated_nodes())
+    nodes_path, edges_path, source_path = setup_paths(
+        tmp_path, immutable_nodes(), generated_nodes("target-0")
+    )
 
     with pytest.raises(RuntimeError, match="refusing to merge"):
-        merge_graph(nodes_path, generated_path, edges_path, source_path, allow_dirty=False)
+        merge_graph(nodes_path, source_path, edges_path, allow_dirty=False)
 
-    summary = merge_graph(
-        nodes_path, generated_path, edges_path, source_path, allow_dirty=True
-    )
-    assert summary["added"] == 2
+    summary = merge_graph(nodes_path, source_path, edges_path, allow_dirty=True)
+    assert summary["added"] == 1
 
 
 def test_rejects_generated_node_in_immutable_layer(tmp_path, monkeypatch):
     monkeypatch.setattr(merge_module, "git_is_dirty", lambda *args, **kwargs: False)
-    nodes_path = tmp_path / "nodes.yaml"
-    edges_path = tmp_path / "edges.yaml"
-    source_path = tmp_path / "source.yaml"
-    generated_path = tmp_path / "nodes.generated.yaml"
-    write_yaml(nodes_path, immutable_nodes())
-    edges_path.write_text("edges: []\n", encoding="utf-8")
-    bad = generated_nodes(1)
+    bad = generated_nodes("bad-0")
     bad[0]["layer"] = "skill"
-    write_yaml(source_path, bad)
+    nodes_path, edges_path, source_path = setup_paths(tmp_path, immutable_nodes(), bad)
 
     with pytest.raises(ValueError, match="immutable layer"):
-        merge_graph(nodes_path, generated_path, edges_path, source_path, allow_dirty=True)
+        merge_graph(nodes_path, source_path, edges_path, allow_dirty=True)

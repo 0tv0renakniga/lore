@@ -72,8 +72,7 @@ imports `scripts/cost_function.py`.
 
 ### 1. Load Metadata
 
-Read `graph/nodes.yaml` and `graph/nodes.generated.yaml`, and check each node's
-`domain` field:
+Read `graph/nodes.yaml` and check each node's `domain` field:
 
 - If `--domain harness`: only load nodes with `domain: harness`
 - If `--domain target`: only load nodes with `domain: target`

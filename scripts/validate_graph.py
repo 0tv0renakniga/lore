@@ -55,7 +55,7 @@ def load_edges(path: str | Path) -> list[dict]:
 
 def validate_graph(
     nodes_path: str | Path = "graph/nodes.yaml",
-    generated_path: str | Path = "graph/nodes.generated.yaml",
+    generated_path: str | Path = "",
     edges_path: str | Path = "graph/edges.yaml",
 ) -> list[str]:
     """Return a list of validation error strings (empty means valid)."""
@@ -124,7 +124,7 @@ def validate_graph(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate lore graph files")
     parser.add_argument("--nodes", default="graph/nodes.yaml")
-    parser.add_argument("--generated", default="graph/nodes.generated.yaml")
+    parser.add_argument("--generated", default="", help="Optional extra generated-layer file")
     parser.add_argument("--edges", default="graph/edges.yaml")
     args = parser.parse_args(argv)
 

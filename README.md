@@ -115,9 +115,10 @@ python scripts/validate_graph.py
 
 `bootstrap_graph.py` uses deterministic regex/brace tracking to partition the
 dump into nodes for C/C++, Python, Fortran, and Markdown — zero LLM calls, same
-input always produces the same seed graph. Generated `code`/`doc` nodes live in
-the gitignored `graph/nodes.generated.yaml`; `graph/nodes.yaml` and
-`graph/edges.yaml` are agent-authored and never rewritten by a merge.
+input always produces the same seed graph. `graph/nodes.yaml` is the canonical
+merged graph: the merge preserves every `conventions/*` and `skill` node and
+replaces only `code`/`doc` nodes. `graph/edges.yaml` is agent-authored and is
+never rewritten by a merge. Staging dumps/nodes stay outside the repository.
 
 ---
 

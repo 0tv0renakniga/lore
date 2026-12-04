@@ -105,7 +105,7 @@ Record:
 Run:
 
 ```bash
-python scripts/bootstrap_graph.py <content-dump-path> -o graph/nodes.generated.yaml
+python scripts/bootstrap_graph.py <content-dump-path> -o /tmp/opencode/staging_nodes.yaml
 ```
 Review the generated output for:
 

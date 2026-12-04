@@ -154,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--domain", choices=VALID_DOMAINS, default="both")
     parser.add_argument("--budget", type=int, default=None, help="Token budget override")
     parser.add_argument("--nodes", default="graph/nodes.yaml")
-    parser.add_argument("--generated", default="graph/nodes.generated.yaml")
+    parser.add_argument("--generated", default="", help="Optional extra generated-layer file")
     parser.add_argument("--edges", default="graph/edges.yaml")
     parser.add_argument("--config", default="graph/config.yaml")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")

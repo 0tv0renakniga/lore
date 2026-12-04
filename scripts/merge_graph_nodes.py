@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Safely merge generated graph nodes without touching immutable layers.
+"""Safely merge generated graph nodes into the canonical graph.
 
-Immutable layers (never written by this script):
+Immutable layers (preserved exactly, never modified):
   - conventions/core
   - conventions/domain
   - skill
   - graph/edges.yaml (agent-authored cross-node relationships)
 
-Generated layers (the only nodes this script writes):
+Generated layers (replaced on every merge):
   - code
   - doc
 
-The immutable nodes live in ``graph/nodes.yaml`` and the generated nodes live
-in ``graph/nodes.generated.yaml``. The merge normalizes the generated file
-(deterministic YAML, ``domain: target``) and prunes stale generated nodes; it
-never rewrites the immutable file or the agent-authored edges file.
+``graph/nodes.yaml`` is the canonical merged graph: immutable nodes followed by
+the current generated nodes. The merge reads a freshly bootstrapped staging
+file (``--source``), drops the previous generated nodes, appends the new ones,
+and writes the canonical file deterministically. Re-running with the same
+source is byte-identical.
 
 Usage:
-    python scripts/merge_graph_nodes.py [--dry-run] [--allow-dirty]
+    python scripts/merge_graph_nodes.py --source /tmp/opencode/AE8_nodes.yaml
+    python scripts/merge_graph_nodes.py --source ... --dry-run
 """
 
 from __future__ import annotations
@@ -40,7 +42,6 @@ DOMAIN_BY_LAYER = {
 }
 
 DEFAULT_NODES = Path("graph/nodes.yaml")
-DEFAULT_GENERATED = Path("graph/nodes.generated.yaml")
 DEFAULT_EDGES = Path("graph/edges.yaml")
 
 
@@ -85,13 +86,28 @@ def normalize_generated(nodes: list[dict]) -> tuple[list[dict], list[str]]:
             errors.append(f"generated node {node_id} has unknown layer {layer!r}")
             continue
         if node_id in seen:
-            # Deterministic de-duplication: first occurrence wins.
             continue
         seen.add(node_id)
         clean = dict(node)
         clean["domain"] = DOMAIN_BY_LAYER[layer]
         normalized.append(clean)
     return normalized, errors
+
+
+def split_current(nodes: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
+    """Split the canonical graph into immutable and generated nodes."""
+    immutable: list[dict] = []
+    generated: list[dict] = []
+    errors: list[str] = []
+    for node in nodes:
+        layer = node.get("layer")
+        if layer in IMMUTABLE_LAYERS:
+            immutable.append(node)
+        elif layer in GENERATED_LAYERS:
+            generated.append(node)
+        else:
+            errors.append(f"node {node.get('id')!r} has unknown layer {layer!r}")
+    return immutable, generated, errors
 
 
 def git_is_dirty(paths: list[Path], cwd: Path | None = None) -> bool | None:
@@ -113,45 +129,41 @@ def git_is_dirty(paths: list[Path], cwd: Path | None = None) -> bool | None:
 
 def merge_graph(
     nodes_path: str | Path = DEFAULT_NODES,
-    generated_path: str | Path = DEFAULT_GENERATED,
-    edges_path: str | Path = DEFAULT_EDGES,
     source_path: str | Path | None = None,
+    edges_path: str | Path = DEFAULT_EDGES,
+    generated_snapshot: str | Path | None = None,
     dry_run: bool = False,
     allow_dirty: bool = False,
     cwd: str | Path | None = None,
 ) -> dict:
-    """Merge generated nodes into the generated layer.
+    """Merge a freshly generated node set into the canonical graph.
 
-    ``source_path`` is the freshly bootstrapped node file (for example a
-    staging file outside the repo). When omitted, ``generated_path`` itself is
-    normalized in place. ``nodes_path`` and ``edges_path`` are read-only.
-
-    Returns a summary dict. Raises RuntimeError on a dirty tree when
-    ``allow_dirty`` is false, and ValueError on layer violations.
+    Raises RuntimeError on a dirty tree when ``allow_dirty`` is false, and
+    ValueError on layer violations.
     """
     nodes_path = Path(nodes_path)
-    generated_path = Path(generated_path)
     edges_path = Path(edges_path)
-    source = Path(source_path) if source_path is not None else generated_path
 
-    dirty = git_is_dirty([nodes_path, generated_path, edges_path], cwd=cwd)
+    dirty = git_is_dirty([nodes_path, edges_path], cwd=cwd)
     if dirty and not allow_dirty:
         raise RuntimeError(
             "refusing to merge: working tree is dirty for graph files "
-            f"({nodes_path}, {generated_path}, {edges_path}); commit/stash first "
-            "or pass --allow-dirty"
+            f"({nodes_path}, {edges_path}); commit/stash first or pass --allow-dirty"
         )
 
-    immutable_nodes = load_nodes(nodes_path)
-    immutable_ids = {node.get("id") for node in immutable_nodes}
+    current = load_nodes(nodes_path)
+    immutable, old_generated, split_errors = split_current(current)
+    if split_errors:
+        raise ValueError("; ".join(split_errors))
 
-    old_generated = load_nodes(generated_path)
-    new_generated_raw = load_nodes(source)
-    new_generated, errors = normalize_generated(new_generated_raw)
+    if source_path is None:
+        new_generated, errors = normalize_generated(old_generated)
+    else:
+        new_generated, errors = normalize_generated(load_nodes(source_path))
     if errors:
         raise ValueError("; ".join(errors))
 
-    # Generated IDs may never shadow an immutable node.
+    immutable_ids = {node.get("id") for node in immutable}
     collisions = [node["id"] for node in new_generated if node["id"] in immutable_ids]
     if collisions:
         raise ValueError(
@@ -164,21 +176,27 @@ def merge_graph(
     removed = old_ids - new_ids
     unchanged = new_ids & old_ids
 
+    merged = immutable + new_generated
     summary = {
         "added": len(added),
         "removed": len(removed),
         "unchanged": len(unchanged),
-        "immutable_count": len(immutable_nodes),
+        "immutable_count": len(immutable),
         "generated_count": len(new_generated),
+        "total_count": len(merged),
         "added_ids": sorted(added)[:10],
         "removed_ids": sorted(removed)[:10],
     }
 
     if not dry_run:
-        rendered = dump_nodes(new_generated)
-        generated_path.parent.mkdir(parents=True, exist_ok=True)
-        if not generated_path.is_file() or generated_path.read_text(encoding="utf-8") != rendered:
-            generated_path.write_text(rendered, encoding="utf-8")
+        rendered = dump_nodes(merged)
+        nodes_path.parent.mkdir(parents=True, exist_ok=True)
+        if not nodes_path.is_file() or nodes_path.read_text(encoding="utf-8") != rendered:
+            nodes_path.write_text(rendered, encoding="utf-8")
+        if generated_snapshot is not None:
+            snapshot_path = Path(generated_snapshot)
+            snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+            snapshot_path.write_text(dump_nodes(new_generated), encoding="utf-8")
 
     return summary
 
@@ -186,12 +204,12 @@ def merge_graph(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Merge generated graph nodes safely")
     parser.add_argument("--nodes", default=str(DEFAULT_NODES))
-    parser.add_argument("--generated", default=str(DEFAULT_GENERATED))
+    parser.add_argument("--source", default=None, help="Freshly bootstrapped staging node file")
     parser.add_argument("--edges", default=str(DEFAULT_EDGES))
     parser.add_argument(
-        "--source",
+        "--generated-snapshot",
         default=None,
-        help="Freshly bootstrapped node file to merge (default: --generated in place)",
+        help="Optional path to also write a generated-only snapshot",
     )
     parser.add_argument("--dry-run", action="store_true", help="Report counts without writing")
     parser.add_argument(
@@ -205,9 +223,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         summary = merge_graph(
             nodes_path=args.nodes,
-            generated_path=args.generated,
-            edges_path=args.edges,
             source_path=args.source,
+            edges_path=args.edges,
+            generated_snapshot=args.generated_snapshot,
             dry_run=args.dry_run,
             allow_dirty=args.allow_dirty,
         )
@@ -221,6 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Unchanged: {summary['unchanged']}")
     print(f"  Immutable nodes: {summary['immutable_count']}")
     print(f"  Generated nodes: {summary['generated_count']}")
+    print(f"  Total nodes: {summary['total_count']}")
     print(f"  Added IDs (first 10): {', '.join(summary['added_ids']) or '(none)'}")
     print(f"  Removed IDs (first 10): {', '.join(summary['removed_ids']) or '(none)'}")
     if args.dry_run:
@@ -229,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.validate:
         from scripts.validate_graph import validate_graph
 
-        errors = validate_graph(args.nodes, args.generated, args.edges)
+        errors = validate_graph(args.nodes, "", args.edges)
         if errors:
             print(f"\nValidation FAILED: {len(errors)} error(s)")
             for error in errors:
