@@ -21,7 +21,7 @@ project/
 │   └── edges.yaml             # explicit requires/applies_to/triggers relationships
 ├── CLAUDE.md                  # thin root: identity, invariants, pointer to graph/
 ├── scripts/
-│   └── bootstrap_graph.py     # NEW: gitingest + regex deterministic seed parser (see §7)
+│   └── bootstrap_graph.py     # NEW: content-dump + regex deterministic seed parser (see §7)
 ├── skills/
 │   ├── navigate.md            # A*-style traversal skill
 │   ├── bootstrap-graph.md     # NEW: Phase 0 skill wrapping bootstrap_graph.py
@@ -132,12 +132,14 @@ Before any `until-done` loop runs, the repo needs an initial, *deterministic* gr
 **Pipeline:**
 
 ```
-repo → gitingest → digest.txt → bootstrap_graph.py (regex parser) → graph/nodes.yaml (seed)
+repo → utils/qad_gitingest.py --content → digest.txt → bootstrap_graph.py (regex parser) → graph/nodes.yaml (seed)
 ```
 
-- `gitingest` flattens the repo into a single text digest with `File: <path>` markers.
+- `utils/qad_gitingest.py --content` flattens the scoped repo into a single text digest with `File: <path>` markers.
 - `bootstrap_graph.py` partitions that digest **deterministically** — no LLM call, no variance between runs:
+  - C/C++: includes, function definitions/declarations, struct/union/enum, typedefs, `#define` macros
   - Python: `^def `, `^class ` → one node per function/class
+  - Fortran: `SUBROUTINE`, `FUNCTION`, `PROGRAM`
   - Markdown: `^#`, `^##`, etc. → one node per heading section
   - Heuristic `triggers` inferred from filename/path keywords (payment, auth, ui, data, infra)
   - Heuristic `slope_from_root` from path depth and naming (`core/util` → flat, `legacy/deprecated` → uphill)
@@ -151,9 +153,7 @@ I built and tested this script against a sample digest — it correctly partitio
 
 ```
 Usage:
-  python utils/qad_gitingest.py --content --scope-file graph/pilot_scope.yaml --root <repo> -o /tmp/opencode/digest.txt
-  python scripts/bootstrap_graph.py /tmp/opencode/digest.txt -o /tmp/opencode/staging_nodes.yaml
-  python scripts/merge_graph_nodes.py --source /tmp/opencode/staging_nodes.yaml
+  scripts/regen_target_graph.sh
 ```
 
 Sample output on a toy checkout module (verified working):
@@ -181,8 +181,8 @@ Sample output on a toy checkout module (verified working):
 TRIGGER: project has no graph/nodes.yaml, or user requests re-seed
 
 STEPS:
-1. Run `gitingest <repo_path> -o digest.txt`
-2. Run `python scripts/bootstrap_graph.py digest.txt -o graph/nodes.yaml`
+1. Run `scripts/regen_target_graph.sh` (content dump + bootstrap + merge + validate)
+2. Review the regenerated `graph/nodes.yaml` and `graph/edges.generated.yaml`
 3. Load generated nodes; do NOT hand-edit — this file is regenerable, deterministic output
 4. Agent reviews seed nodes, infers coarse edges (flat/uphill) between related nodes
    based on shared triggers (e.g., same directory, same domain keyword)
@@ -191,7 +191,7 @@ STEPS:
 7. Proceed to Phase 1 cold-start loop
 ```
 
-This directly answers your point 3: gitingest + regex gives a **deterministic, repeatable partition** of the project, independent of any LLM run-to-run variance, to seed the graph before the agent loop begins.
+This directly answers your point 3: the content dump + regex gives a **deterministic, repeatable partition** of the project, independent of any LLM run-to-run variance, to seed the graph before the agent loop begins.
 
 ---
 
@@ -255,7 +255,7 @@ This is the direct fix for the error-compounding risk during unattended Phase 3 
 
 ```
 ┌─ PHASE 0: BOOTSTRAP (once) ───────────────────────────────────┐
-│ gitingest repo → digest.txt → bootstrap_graph.py → nodes.yaml │
+│ qad_gitingest --content → digest.txt → bootstrap_graph.py → nodes.yaml │
 │ commit + tag checkpoint/bootstrap                              │
 └─────────────────────────────────────────────────────────────┘
                               │

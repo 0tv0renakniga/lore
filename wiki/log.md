@@ -363,3 +363,13 @@ The current phase is defined by the most recent `phase` event below.
 - `scripts/validate_graph.py --check-sources`: verifies every target node's file exists and its symbol appears within +/-5 lines of the recorded line; doctored-node check fails as expected
 - Real graph: `Validation PASSED: 41 nodes, no errors`; `Sources PASSED: 32 target node(s) verified`
 - Tests: `test_generated_edges_are_idempotent_and_agent_edges_untouched`, `test_check_sources_passes_on_real_symbol`, `test_check_sources_flags_doctored_node`, `test_check_sources_flags_missing_file`
+
+## [2026-12-04T13:00:00Z] tooling | reproducible target-graph regeneration
+
+- Phase: 1
+- Added `scripts/regen_target_graph.sh`: content dump -> bootstrap -> merge dry-run -> merge -> provenance -> `validate_graph.py --check-sources`
+- Staging artifacts now live in the gitignored `.cache/` directory (`content_dump: .cache/AE8_dump.txt`, `staging_nodes: .cache/AE8_nodes.yaml`)
+- Added `scripts/record_provenance.py` to refresh `target_commit` and `last_bootstrap` in `graph/pilot_scope.yaml`
+- Removed external `gitingest` references; the local `utils/qad_gitingest.py --content` produces the dump
+- Made committed test fixture paths repo-relative (removed `/home/scotty/...`)
+- Idempotence: two consecutive runs report `Added: 0`, `Unchanged: 32`, and the second run leaves `git status --short` empty

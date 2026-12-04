@@ -126,7 +126,7 @@ Before destructive reset:
 
 ```bash
 git status
-git diff > /tmp/switchback-pre-rollback.diff
+git diff > .cache/switchback-pre-rollback.diff
 ```
 If there are uncommitted changes that must remain available:
 

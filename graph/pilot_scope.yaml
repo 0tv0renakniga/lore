@@ -18,9 +18,9 @@ domain_classification:
     - doc
 
 bootstrap:
-  # Intermediate content dump and staging nodes; stored outside the repository.
-  content_dump: /tmp/opencode/AE8_dump.txt
-  staging_nodes: /tmp/opencode/AE8_nodes.yaml
+  # Intermediate content dump and staging nodes; .cache/ is gitignored.
+  content_dump: .cache/AE8_dump.txt
+  staging_nodes: .cache/AE8_nodes.yaml
   # Canonical merged graph written by merge_graph_nodes.py.
   output: graph/nodes.yaml
 

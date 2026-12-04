@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic seed-graph parser for content dumps.
 
-Consumes a gitingest-style dump with ``File: <path>`` markers and emits one
-node per structural symbol. Supported inputs:
+Consumes a content dump with ``File: <path>`` markers and emits one node per
+structural symbol. Supported inputs:
 
   - C / C++ (``.c``, ``.h``, ``.cc``, ``.cpp``, ``.hpp``): includes,
     function definitions, function declarations, struct/union/enum,
@@ -391,7 +391,7 @@ def to_yaml(nodes: list[dict]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bootstrap a deterministic seed graph")
-    parser.add_argument("digest", help="Path to gitingest-style content dump")
+    parser.add_argument("digest", help="Path to content dump")
     parser.add_argument("-o", "--out", default="-", help="Output path (default: stdout)")
     args = parser.parse_args(argv)
 

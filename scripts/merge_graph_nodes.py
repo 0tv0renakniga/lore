@@ -24,7 +24,7 @@ nodes: ``implements`` edges from a definition to its header declaration and
 agent-authored and is never written by this script.
 
 Usage:
-    python scripts/merge_graph_nodes.py --source /tmp/opencode/AE8_nodes.yaml
+    python scripts/merge_graph_nodes.py --source .cache/AE8_nodes.yaml
     python scripts/merge_graph_nodes.py --source ... --dry-run
 """
 

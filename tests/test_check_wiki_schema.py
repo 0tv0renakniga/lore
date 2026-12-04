@@ -142,9 +142,10 @@ class TestMainEntryPoint:
         obs_dir.mkdir(parents=True, exist_ok=True)
 
         # Copy the valid and invalid fixture pages
-        valid_src = Path("/home/scotty/dev/lore/tests/fixtures/wiki_pages/observations/valid_observation.md")
-        invalid_status_src = Path("/home/scotty/dev/lore/tests/fixtures/wiki_pages/observations/invalid_status.md")
-        invalid_scope_src = Path("/home/scotty/dev/lore/tests/fixtures/wiki_pages/observations/invalid_scope.md")
+        fixtures = Path(__file__).resolve().parent / "fixtures" / "wiki_pages" / "observations"
+        valid_src = fixtures / "valid_observation.md"
+        invalid_status_src = fixtures / "invalid_status.md"
+        invalid_scope_src = fixtures / "invalid_scope.md"
 
         import shutil
         shutil.copy(str(valid_src), str(obs_dir / "valid_obs.md"))

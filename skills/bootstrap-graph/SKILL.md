@@ -5,13 +5,12 @@
 Create or refresh a deterministic seed graph for a target codebase before
 agentic work begins.
 
-This skill produces structural graph nodes from a **separate full-content
-dump** of the target repository. It does not consume output from
-`utils/qad_gitingest.py`.
-
-- `utils/qad_gitingest.py` creates a human-readable tree/count digest.
-- This skill creates a parser-readable content dump for
-  `scripts/bootstrap_graph.py`.
+This skill produces structural graph nodes from a full-content dump of the
+target repository. `utils/qad_gitingest.py --content` creates that
+parser-readable dump from `graph/pilot_scope.yaml`, and
+`scripts/regen_target_graph.sh` runs the whole pipeline (dump, bootstrap,
+merge, provenance, validation). `utils/qad_gitingest.py` without `--content`
+still creates a human-readable tree/count digest.
 
 The seed graph is intentionally shallow and deterministic. It is a routing
 starting point, not an authoritative understanding of the codebase.
@@ -37,7 +36,7 @@ Required:
 
 Optional:
 
-- `utils/qad_gitingest.py` output for human review only
+- `utils/qad_gitingest.py` tree digest for human review
 - Exclusion list for generated directories, secrets, binaries, and vendored code
 
 ## Safety Rules
@@ -77,8 +76,16 @@ This is for human inspection only. Do not pass it to
 
 ### 2. Create the Full-Content Dump
 
-Create a text dump that follows
-`skills/bootstrap-graph/content_dump_template.md`.
+The reproducible path is:
+
+```bash
+scripts/regen_target_graph.sh
+```
+
+It reads `graph/pilot_scope.yaml`, writes the dump and staging nodes to the
+gitignored `.cache/` directory, and then runs the merge and validation steps
+below. If you need to create a dump manually, follow
+`skills/bootstrap-graph/content_dump_template.md` and keep it in `.cache/`.
 
 Each included file must use this exact delimiter form:
 
@@ -105,7 +112,7 @@ Record:
 Run:
 
 ```bash
-python scripts/bootstrap_graph.py <content-dump-path> -o /tmp/opencode/staging_nodes.yaml
+python scripts/bootstrap_graph.py <content-dump-path> -o .cache/staging_nodes.yaml
 ```
 Review the generated output for:
 
@@ -115,8 +122,10 @@ Review the generated output for:
 - no obvious binary, secret, or generated-content inclusion;
 - no zero-node result.
 
-The current parser supports Python (`def`, `class`) and Markdown headings.
-If the pilot repository uses another language, record the limitation in
+The current parser supports C/C++ (includes, functions, declarations,
+struct/union/enum, typedefs, `#define` macros), Python (`def`, `class`),
+Fortran (`SUBROUTINE`, `FUNCTION`, `PROGRAM`), and Markdown headings. If the
+pilot repository uses another language, record the limitation in
 `wiki/log.md`; do not pretend the graph covers unsupported symbols.
 
 ### 4. Merge, Do Not Blindly Overwrite
@@ -130,13 +139,15 @@ Compare generated nodes against the existing graph.
 - Remove obsolete generated nodes only when their source path no longer
   exists in the current repository/dump.
 
-After review, write the generated nodes to the generated layer and run the
-safe merge (which never rewrites `graph/nodes.yaml` or `graph/edges.yaml`):
+After review, run the safe merge. It preserves every `conventions/*` and
+`skill` node and never writes `graph/edges.yaml`; it replaces only `code`/`doc`
+nodes and regenerates `graph/edges.generated.yaml`:
 
 ```bash
-python scripts/bootstrap_graph.py <content-dump-path> -o /tmp/opencode/staging_nodes.yaml
-python scripts/merge_graph_nodes.py --source /tmp/opencode/staging_nodes.yaml
-python scripts/validate_graph.py
+python scripts/bootstrap_graph.py <content-dump-path> -o .cache/staging_nodes.yaml
+python scripts/merge_graph_nodes.py --source .cache/staging_nodes.yaml --dry-run
+python scripts/merge_graph_nodes.py --source .cache/staging_nodes.yaml
+python scripts/validate_graph.py --check-sources
 ```
 ### 5. Add Only Coarse Structural Edges
 
@@ -185,6 +196,6 @@ tag: checkpoint/bootstrap
 | Content dump contains sensitive or binary material | Delete the dump if appropriate, revise exclusions, regenerate; do not commit sensitive content |
 | Parser creates zero nodes unexpectedly | Verify delimiters and supported file types; log limitation |
 | Existing agent-authored nodes would be overwritten | Stop; merge generated and maintained layers instead |
-| Target codebase lacks Python/Markdown support | Record limitation; extend parser in a separate task with tests |
+| Target codebase uses an unsupported language | Record limitation; extend parser in a separate task with tests |
 | Generated graph is implausibly large | Review exclusions; avoid loading/committing generated/vendor files |
 | Re-seed conflicts with active iteration | Finish or checkpoint the iteration first; do not mutate routing metadata mid-task |

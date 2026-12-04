@@ -41,10 +41,16 @@ Promotion between tiers is **evidence-gated, not automatic** — a pattern must 
 lore/
 ├── CLAUDE.md              # Thin root: identity, hard invariants, pointer to graph/
 ├── graph/
-│   ├── nodes.yaml         # Metadata index: id, summary, token_cost, triggers, edges
-│   └── edges.yaml         # requires / applies_to / triggers relationships
+│   ├── nodes.yaml         # Canonical merged graph: harness + generated target nodes
+│   ├── edges.yaml         # Agent-authored requires / applies_to / triggers edges
+│   ├── edges.generated.yaml # Generated implements / includes edges (replaced on merge)
+│   └── pilot_scope.yaml   # Target scope + provenance
 ├── scripts/
-│   └── bootstrap_graph.py # Deterministic gitingest + regex seed parser (Phase 0)
+│   ├── bootstrap_graph.py # Deterministic content-dump + regex seed parser (Phase 0)
+│   ├── merge_graph_nodes.py # Safe merge: preserves harness nodes and agent edges
+│   ├── validate_graph.py  # Graph validation + optional --check-sources
+│   ├── regen_target_graph.sh # Reproducible regeneration from pilot_scope.yaml
+│   └── record_provenance.py # Refresh target commit/date in pilot_scope.yaml
 ├── skills/
 │   ├── navigate.md        # A*-style traversal: load min-cost rule path only
 │   ├── bootstrap-graph.md # Wraps bootstrap_graph.py for initial graph seeding
@@ -67,8 +73,8 @@ lore/
 ├── src/                   # Project source code (ground truth)
 ├── test_codebase_clones/  # Pilot/test repos for calibrating the loop
 ├── utils/                 # Shared utilities:
-│   ├── create_content_dump.py # Creates parser‑ready content dump for bootstrap_graph.py
-│   └── qad_gitingest.py      # Local tree‑summary digest (human review only)
+│   ├── create_content_dump.py # Creates parser-ready content dump for bootstrap_graph.py
+│   └── qad_gitingest.py      # Local tree digest + parser-ready --content dumps
 ├── pyproject.toml         # Project metadata (python >=3.11, uv_build)
 └── docs/                  # Design docs and planning notes
 ```
@@ -104,21 +110,24 @@ Phase transitions are evidence-gated (e.g., ≥K consecutive iterations with zer
 Before the first loop runs, the repo needs a deterministic initial graph — not an LLM-derived one, so it's reproducible and diffable:
 
 ```bash
-python utils/qad_gitingest.py --content \
-  --scope-file graph/pilot_scope.yaml \
-  --root test_codebase_clones/LANLGeoMag \
-  -o /tmp/opencode/AE8_dump.txt
-python scripts/bootstrap_graph.py /tmp/opencode/AE8_dump.txt -o /tmp/opencode/AE8_nodes.yaml
-python scripts/merge_graph_nodes.py --source /tmp/opencode/AE8_nodes.yaml
-python scripts/validate_graph.py
+scripts/regen_target_graph.sh
 ```
+
+The script reads `graph/pilot_scope.yaml`, writes staging artifacts to the
+gitignored `.cache/` directory, then runs the content dump, bootstrap, merge
+dry-run, real merge, provenance refresh, and `validate_graph.py
+--check-sources`. It is idempotent: on a clean tree, a second run leaves
+`git status --short` empty. If the target changed, review and commit the
+regenerated `graph/nodes.yaml` and `graph/edges.generated.yaml` before running
+again.
 
 `bootstrap_graph.py` uses deterministic regex/brace tracking to partition the
 dump into nodes for C/C++, Python, Fortran, and Markdown — zero LLM calls, same
 input always produces the same seed graph. `graph/nodes.yaml` is the canonical
 merged graph: the merge preserves every `conventions/*` and `skill` node and
 replaces only `code`/`doc` nodes. `graph/edges.yaml` is agent-authored and is
-never rewritten by a merge. Staging dumps/nodes stay outside the repository.
+never rewritten by a merge. `graph/edges.generated.yaml` is regenerated on
+every merge with `implements` and `includes` edges.
 
 ---
 
