@@ -101,15 +101,32 @@ def _add(nodes_by_id: dict[str, dict], node: dict) -> None:
         nodes_by_id[node["id"]] = node
 
 
-def _strip_c_line(line: str) -> str:
-    """Remove // comments and string/char literal contents."""
+def _clean_c_line(line: str, in_block_comment: bool) -> tuple[str, bool]:
+    """Strip C/C++ comments and literal contents in one left-to-right pass.
+
+    Handles ``//`` line comments (including banners such as ``//****``) and
+    ``/* ... */`` block comments without mistaking the star in ``//*`` for a
+    block-comment opener.
+    """
     result: list[str] = []
     index = 0
     quote: str | None = None
     while index < len(line):
         char = line[index]
+        following = line[index + 1] if index + 1 < len(line) else ""
+
+        if in_block_comment:
+            if char == "*" and following == "/":
+                in_block_comment = False
+                index += 2
+                continue
+            result.append(" ")
+            index += 1
+            continue
+
         if quote:
             if char == "\\":
+                result.append(" ")
                 index += 2
                 continue
             if char == quote:
@@ -117,16 +134,21 @@ def _strip_c_line(line: str) -> str:
             result.append(" ")
             index += 1
             continue
+
         if char in ("'", '"'):
             quote = char
             result.append(" ")
             index += 1
             continue
-        if char == "/" and index + 1 < len(line) and line[index + 1] == "/":
+        if char == "/" and following == "/":
             break
+        if char == "/" and following == "*":
+            in_block_comment = True
+            index += 2
+            continue
         result.append(char)
         index += 1
-    return "".join(result)
+    return "".join(result), in_block_comment
 
 
 def _match_c_function(cleaned: str) -> tuple[str, str] | None:
@@ -178,20 +200,10 @@ def parse_c(path: str, content: str) -> list[dict]:
     lines = content.splitlines()
 
     for line_number, raw_line in enumerate(lines):
-        if in_block_comment:
-            if "*/" in raw_line:
-                in_block_comment = False
-            continue
-        if "/*" in raw_line:
-            before, _, after = raw_line.partition("/*")
-            if "*/" not in after:
-                in_block_comment = True
-            raw_line = before + after.split("*/", 1)[-1]
-
-        cleaned = _strip_c_line(raw_line)
+        cleaned, in_block_comment = _clean_c_line(raw_line, in_block_comment)
         stripped = cleaned.strip()
 
-        if depth == 0:
+        if depth == 0 and stripped:
             include = C_INCLUDE_RE.match(raw_line)
             if include:
                 opener, header = include.groups()

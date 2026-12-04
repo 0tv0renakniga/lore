@@ -68,6 +68,30 @@ else fprintf(fp, "nope");
     assert not any(node_id.endswith("::fprintf") for node_id in node_ids)
 
 
+def test_c_slash_star_banner_comment_is_not_a_block_comment():
+    """Regression: //**** banners must not open a /* block comment."""
+    text = dump(
+        "AE8/banner.c",
+        """//***********************************************************************
+//* banner text                                                          *
+//***********************************************************************
+#include "project.h"
+
+int main(){
+    strcpy(name, "x");
+    printf("inside");
+    return 0;
+}
+""",
+    )
+    nodes = partition(text)
+    kinds = {node["id"]: node["kind"] for node in nodes}
+    assert kinds["AE8/banner.c::include:project.h"] == "include"
+    assert kinds["AE8/banner.c::main"] == "function"
+    assert not any(node_id.endswith("::strcpy") for node_id in kinds)
+    assert not any(node_id.endswith("::printf") for node_id in kinds)
+
+
 def test_c_prototype_and_definition_deduplicated_prefers_definition():
     text = dump(
         "AE8/dup.c",
