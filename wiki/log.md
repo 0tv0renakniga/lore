@@ -337,3 +337,16 @@ The current phase is defined by the most recent `phase` event below.
   - `graph/nodes.yaml` is now the canonical merged graph (immutable harness nodes + current generated code/doc nodes). `graph/nodes.generated.yaml` is no longer read by default; staging files stay in `/tmp/opencode`.
   - The bootstrap merge above is re-applied to `graph/nodes.yaml`; counts are recorded in the final report.
 - Follow-up: none.
+
+## [2026-12-04T12:30:00Z] bootstrap | parser recall check (AE8)
+
+- Phase: 1
+- Scope: `graph/pilot_scope.yaml` -> `AE8/` only
+- Independent method: documented column-0 grep heuristic (ctags is not installed); unique function/prototype symbols per file
+- Function/prototype recall: 0 missing unique symbols across all 18 included files
+- Macro recall: parser previously skipped `#define`; added `macro` nodes for object-like and function-like macros. 15 macros now captured (4 in `Lgm_AE8_AP8.c`, 7 in `Lgm_AE8_AP8.h`, 4 in `trmfun.c`), 0 missing
+- struct/union/enum/typedef: 0 occurrences in the AE8 C/H files; parser support already covered by tests
+- Zero-node files: `radbelt.for` is a legacy implicit main program with no `PROGRAM` statement (no named program unit); the other 10 zero-node files are data/prose (`.asc`, `.dat`, `README`, `input`, `mike`, `readme_eng.txt`) and are intentionally not parsed
+- Skipped content: 5 files (`AE8_Fmt`, `radbelt`, `radbeltfor` binaries; `ap8ae8.html`, `readme_rus.txt` non-UTF-8) plus 2 extension-excluded (`ap8ae8.exe`, `ap8ae8.zip`)
+- Result: 32 target nodes (`function: 10`, `function-declaration: 4`, `include: 2`, `macro: 15`, `subroutine: 1`); merge dry-run `Added: 15`, real merge, validate `41 nodes, no errors`
+- Regression test: `test_c_define_macros_are_nodes`

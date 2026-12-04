@@ -92,6 +92,21 @@ int main(){
     assert not any(node_id.endswith("::printf") for node_id in kinds)
 
 
+def test_c_define_macros_are_nodes():
+    """Regression: object-like and function-like #define macros are symbols."""
+    text = dump(
+        "AE8/macros.c",
+        """#define TRUE 1
+#define MAX(a,b) ((a)>(b)?(a):(b))
+int main(){ return TRUE; }
+""",
+    )
+    kinds = {node["id"]: node["kind"] for node in partition(text)}
+    assert kinds["AE8/macros.c::macro:TRUE"] == "macro"
+    assert kinds["AE8/macros.c::macro:MAX"] == "macro"
+    assert kinds["AE8/macros.c::main"] == "function"
+
+
 def test_c_prototype_and_definition_deduplicated_prefers_definition():
     text = dump(
         "AE8/dup.c",

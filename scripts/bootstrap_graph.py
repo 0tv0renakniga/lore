@@ -6,7 +6,7 @@ node per structural symbol. Supported inputs:
 
   - C / C++ (``.c``, ``.h``, ``.cc``, ``.cpp``, ``.hpp``): includes,
     function definitions, function declarations, struct/union/enum,
-    typedef struct/union
+    typedef struct/union, and ``#define`` macros
   - Python (``.py``): def, class
   - Fortran (``.f``, ``.for``, ``.f90``, ``.f95``): subroutine, function,
     program
@@ -33,6 +33,7 @@ FORTRAN_DECL_RE = re.compile(
     re.IGNORECASE,
 )
 C_INCLUDE_RE = re.compile(r'^\s*#\s*include\s+([<"])([^>"]+)[>"]')
+C_MACRO_RE = re.compile(r"^\s*#\s*define\s+(\w+)")
 C_TYPEDEF_RE = re.compile(r"^\s*typedef\s+(struct|union)\s+(\w*)")
 C_AGGREGATE_RE = re.compile(r"^\s*(struct|union|enum)\s+(\w+)")
 C_KEYWORDS = {
@@ -221,9 +222,24 @@ def parse_c(path: str, content: str) -> list[dict]:
                         ),
                     )
             else:
+                macro = C_MACRO_RE.match(cleaned)
                 typedef = C_TYPEDEF_RE.match(cleaned)
                 aggregate = C_AGGREGATE_RE.match(cleaned)
-                if typedef:
+                if macro:
+                    name = macro.group(1)
+                    _add(
+                        nodes_by_id,
+                        _node(
+                            path,
+                            f"macro:{name}",
+                            "macro",
+                            "code",
+                            raw_line,
+                            path.count("/"),
+                            line_number + 1,
+                        ),
+                    )
+                elif typedef:
                     aggregate_kind, name = typedef.groups()
                     if name:
                         _add(

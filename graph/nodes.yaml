@@ -223,6 +223,58 @@
   slope_from_root: flat
   verified: false
   edges: []
+- id: AE8/Lgm_AE8_AP8.c::macro:TRUE
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.c
+  line: 166
+  domain: target
+  token_cost: 3
+  summary: '#define TRUE 1'
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.c::macro:FALSE
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.c
+  line: 167
+  domain: target
+  token_cost: 3
+  summary: '#define FALSE 0'
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.c::macro:AMIN1
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.c
+  line: 168
+  domain: target
+  token_cost: 9
+  summary: '#define AMIN1(a,b)  ((a)<(b))?(a):(b)'
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.c::macro:AMAX1
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.c
+  line: 169
+  domain: target
+  token_cost: 9
+  summary: '#define AMAX1(a,b)  ((a)>(b))?(a):(b)'
+  triggers:
+  - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
 - id: AE8/Lgm_AE8_AP8.c::AE8_AP8_Flux
   layer: code
   kind: function
@@ -261,6 +313,97 @@
   summary: double  TRARA2( int MAP[], int IL, int IB, double FISTEP ) {
   triggers:
   - Lgm_AE8_AP8.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::macro:LGM_AE8_H
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.h
+  line: 2
+  domain: target
+  token_cost: 4
+  summary: '#define LGM_AE8_H'
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::macro:LGM_AP8MAX
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.h
+  line: 16
+  domain: target
+  token_cost: 5
+  summary: '#define LGM_AP8MAX 1'
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::macro:LGM_AP8MIN
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.h
+  line: 17
+  domain: target
+  token_cost: 5
+  summary: '#define LGM_AP8MIN 2'
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::macro:LGM_AE8MAX
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.h
+  line: 18
+  domain: target
+  token_cost: 5
+  summary: '#define LGM_AE8MAX 7'
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::macro:LGM_AE8MIN
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.h
+  line: 19
+  domain: target
+  token_cost: 5
+  summary: '#define LGM_AE8MIN 8'
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::macro:LGM_INTEGRAL_FLUX
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.h
+  line: 20
+  domain: target
+  token_cost: 7
+  summary: '#define LGM_INTEGRAL_FLUX     1'
+  triggers:
+  - Lgm_AE8_AP8.h
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/Lgm_AE8_AP8.h::macro:LGM_DIFFERENTIAL_FLUX
+  layer: code
+  kind: macro
+  file: AE8/Lgm_AE8_AP8.h
+  line: 21
+  domain: target
+  token_cost: 7
+  summary: '#define LGM_DIFFERENTIAL_FLUX 2'
+  triggers:
+  - Lgm_AE8_AP8.h
   slope_from_root: flat
   verified: false
   edges: []
@@ -372,6 +515,58 @@
   triggers:
   - data
   - radbelt.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.c::macro:TRUE
+  layer: code
+  kind: macro
+  file: AE8/trmfun.c
+  line: 33
+  domain: target
+  token_cost: 3
+  summary: '#define TRUE 1'
+  triggers:
+  - trmfun.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.c::macro:FALSE
+  layer: code
+  kind: macro
+  file: AE8/trmfun.c
+  line: 34
+  domain: target
+  token_cost: 3
+  summary: '#define FALSE 0'
+  triggers:
+  - trmfun.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.c::macro:AMIN1
+  layer: code
+  kind: macro
+  file: AE8/trmfun.c
+  line: 35
+  domain: target
+  token_cost: 9
+  summary: '#define AMIN1(a,b)  ((a)<(b))?(a):(b)'
+  triggers:
+  - trmfun.c
+  slope_from_root: flat
+  verified: false
+  edges: []
+- id: AE8/trmfun.c::macro:AMAX1
+  layer: code
+  kind: macro
+  file: AE8/trmfun.c
+  line: 36
+  domain: target
+  token_cost: 9
+  summary: '#define AMAX1(a,b)  ((a)>(b))?(a):(b)'
+  triggers:
+  - trmfun.c
   slope_from_root: flat
   verified: false
   edges: []
