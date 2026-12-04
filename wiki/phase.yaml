@@ -1,0 +1,6 @@
+phase: 1
+iteration: 0
+consecutive_clean_iterations: 0
+verified_promotions: 0
+last_checkpoint: null
+last_demotion: null

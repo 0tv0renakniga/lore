@@ -1,0 +1,29 @@
+# Canonical loop thresholds for the lore loop driver (repo root).
+# scripts/loop.py and scripts/loop_thresholds.py read this file.
+
+# Maximum iterations per phase before the loop stops.
+max_iterations:
+  phase_1: 10
+  phase_2: 15
+  phase_3: 20
+
+# Minimum verified promotions required to advance a phase.
+phase_1_to_2_gate: 3
+phase_2_to_3_gate: 5
+
+# Failure thresholds that halt the loop and demote one phase.
+test_failure_rate_halt: 0.2   # fraction, 0.0-1.0
+new_contradiction_halt: 2     # count per iteration
+promotion_reverify_halt: 3    # count per iteration
+
+# Phase-gate stability requirements.
+stable_core_conventions: 2
+stale_claim_window: 5
+
+# Command used to launch one fresh-context agent iteration.
+# Placeholders: {prompt_file}, {iteration}, {phase}, {intent}
+#
+# The value below is the intentional stub. The loop refuses to run outside
+# --dry-run while this stub is set. Replace it with the real launcher, e.g.:
+#   agent_command: "python -m opencode run --file {prompt_file}"
+agent_command: "stub"
