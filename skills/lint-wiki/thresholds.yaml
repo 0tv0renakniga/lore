@@ -1,0 +1,96 @@
+# skills/lint-wiki/thresholds.yaml
+#
+# Conservative pilot defaults. These are calibration values, not claims that
+# they are optimal. Update only after observing several controlled pilot runs.
+#
+# Keep a dated rationale for any threshold change in wiki/log.md.
+
+lint_schedule:
+  # Run a routine lint after this many completed until-done iterations.
+  lint_every_iterations: 3
+
+  # Always lint before an unattended Phase 3 run, regardless of cadence.
+  lint_before_phase_3_run: true
+
+  # Lint immediately after a rollback or detected failure spike.
+  lint_after_rollback: true
+  lint_after_failure_spike: true
+
+claim_review:
+  # A claim older than this many days without re-verification is stale.
+  stale_after_days: 14
+
+  # Re-verify at least this many high-priority claims per lint pass when
+  # candidates exist. High-priority includes safety, behavioral, disputed,
+  # recently used, and promotion-candidate claims.
+  minimum_high_priority_claims_to_verify: 3
+
+  # Verified claims with no cited code/test/git/user source are defects.
+  require_source_for_verified_claim: true
+
+structural_health:
+  # Any broken graph reference is recorded. Zero is required for phase
+  # promotion; one or more blocks Phase 3.
+  max_broken_graph_references_for_phase_3: 0
+
+  # Orphan pages are warnings during early phases but should be repaired
+  # before promoting to Phase 3.
+  max_orphan_pages_for_phase_3: 0
+
+contradictions:
+  # Any unresolved high-severity contradiction blocks Phase 3.
+  max_unresolved_high_severity_for_phase_3: 0
+
+  # Reaching this count in one lint window triggers automatic phase demotion.
+  demote_at_unresolved_total: 3
+
+  # Classify as high severity when the claim affects source modification,
+  # test interpretation, security, data integrity, deployment, or a core rule.
+  high_severity_domains:
+    - "source-modification"
+    - "test-interpretation"
+    - "security"
+    - "data-integrity"
+    - "deployment"
+    - "core-convention"
+
+test_health:
+  # Measure across the most recent completed iterations in the active phase.
+  failure_rate_window_iterations: 5
+
+  # A fraction, not a percentage. Example: 0.40 = 40% of iterations.
+  demote_if_test_failure_rate_greater_than: 0.40
+
+  # Consecutive test-failing iterations trigger a halt/review even if the
+  # rolling percentage has not yet crossed its threshold.
+  halt_after_consecutive_test_failure_iterations: 3
+
+phase_gates:
+  phase_2:
+    # Minimum number of consecutive iterations with no blocking help-me call.
+    min_consecutive_nonblocking_iterations: 2
+
+    # Minimum share of recently touched domains with at least one verified
+    # wiki page. Fraction: 0.50 = 50%.
+    min_verified_coverage_of_touched_domains: 0.50
+
+  phase_3:
+    # Core conventions must remain unchanged for this many completed
+    # iterations before unattended operation is allowed.
+    min_iterations_since_core_convention_change: 5
+
+    # Require this many consecutive clean lint passes.
+    min_consecutive_clean_lints: 2
+
+    # No pending blocking questions are allowed.
+    max_open_blocking_help_me_questions: 0
+
+    # Minimum verified coverage of recently touched domains.
+    min_verified_coverage_of_touched_domains: 0.80
+
+# A clean lint requires no high-severity contradictions, no broken required
+# graph references, and no failed required verification checks.
+clean_lint_definition:
+  require_zero_high_severity_contradictions: true
+  require_zero_broken_required_graph_references: true
+  require_zero_failed_required_verifications: true
