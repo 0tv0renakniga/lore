@@ -26,6 +26,11 @@ tasks:
     scope: "test_codebase_clones/LANLGeoMag/AE8"
     read_only: true
     status: pending
+    required_page_glob: "wiki/pages/observations/*.md"
+    required_symbols:
+      - AE8_AP8_Flux
+      - TRARA1
+      - TRARA2
     acceptance: |
       - The observation page exists under wiki/pages/observations/ with valid SCHEMA.md front-matter.
       - scripts/check_wiki_schema.py passes for the page.

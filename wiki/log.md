@@ -436,3 +436,18 @@ The current phase is defined by the most recent `phase` event below.
 - Renames are checked on both the source and destination path (`git status` and `git diff --no-renames`)
 - Timeout now kills the whole process group (`start_new_session=True` + `os.killpg`), with a grandchild test
 - Tests: table-driven policy test, rename-out-of-protected test, and an AE8 source-edit halt test
+
+## [2026-12-04T15:30:00Z] tooling | --explain and macro node count
+
+- Added `--explain` to `scripts/navigate_graph.py`: shows per-node cost breakdown
+  (token cost, slope multiplier, confidence, intent penalty) and frontier nodes
+  considered but excluded
+- Ran `navigate --intent "AE8 flux TRARA1 TRARA2" --domain target --explain`:
+  34 nodes selected, total cost 2219; macro nodes in selection: LGM_AE8_H,
+  LGM_AP8MAX, LGM_AP8MIN, LGM_AE8MAX, LGM_AE8MIN, LGM_INTEGRAL_FLUX,
+  LGM_DIFFERENTIAL_FLUX, AMAX1, AMIN1, TRUE, FALSE = 11 macros out of 15 total
+- If macros crowd out functions, a `kind` weight can be added to
+  `graph/config.yaml` (macro < function) rather than deleting the nodes
+- Seeded `tasks/queue.yaml` with T002 (include-relationships observation),
+  T003 (Fortran TRARA vs C declarations), T004 (radbelt.c description),
+  each with `required_symbols` where applicable; T001 remains first

@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.validate_result import validate_result  # noqa: E402
+from scripts.verify_iteration import verify_iteration as run_verification  # noqa: E402
 
 DEFAULT_STATE = REPO_ROOT / "wiki/phase.yaml"
 DEFAULT_THRESHOLDS = REPO_ROOT / "loop_thresholds.yaml"
@@ -329,6 +330,14 @@ def evaluate_result(result: dict, thresholds: dict) -> list[str]:
     forbidden = result.get("forbidden_paths") or []
     if forbidden:
         breaches.append("forbidden paths modified: " + ", ".join(forbidden))
+    if result.get("verification_failed"):
+        failed = result.get("verification_failed_checks") or []
+        breaches.append(
+            "independent verification failed"
+            + (f": {', '.join(failed)}" if failed else "")
+        )
+    if result.get("verification_mismatch"):
+        breaches.append("agent result mismatched computed verification")
     test_failure_rate = float(result.get("test_failure_rate", 0.0) or 0.0)
     new_contradictions = int(result.get("new_contradictions", 0) or 0)
     reverify_failures = int(result.get("promotion_reverify_failures", 0) or 0)
@@ -716,7 +725,60 @@ def main(argv: list[str] | None = None) -> int:
             )
             result = {"forbidden_paths": forbidden}
 
+        verification = None
+        if (
+            thresholds.get("verify_iteration", True)
+            and not result.get("missing_result")
+            and not forbidden
+        ):
+            changed = changed_paths_since(pre_sha, repo_root)
+            verification = run_verification(
+                repo_root,
+                task,
+                pre_sha=pre_sha,
+                changed_paths=changed,
+            )
+            computed_failure = 0.0 if verification["passed"] else 1.0
+            claimed = result.get("test_failure_rate")
+            mismatch = (
+                isinstance(claimed, (int, float))
+                and not isinstance(claimed, bool)
+                and abs(float(claimed) - computed_failure) > 1e-9
+            )
+            result["computed_test_failure_rate"] = computed_failure
+            result["test_failure_rate"] = computed_failure
+            if not verification["passed"]:
+                result["verification_failed"] = True
+                result["verification_failed_checks"] = verification["failed_checks"]
+                print(
+                    "independent verification failed: "
+                    + ", ".join(verification["failed_checks"]),
+                    file=sys.stderr,
+                )
+            if mismatch:
+                result["verification_mismatch"] = True
+                print(
+                    "agent test_failure_rate "
+                    f"{float(claimed):.3f} != computed {computed_failure:.3f}",
+                    file=sys.stderr,
+                )
+                append_log(
+                    args.log,
+                    "verification",
+                    "agent/computed mismatch",
+                    [
+                        f"- Task: {task_id}",
+                        f"- Iteration: {iteration}",
+                        f"- Claimed test_failure_rate: {float(claimed):.3f}",
+                        f"- Computed test_failure_rate: {computed_failure:.3f}",
+                        "- Follow-up: treat as a failed iteration; inspect the "
+                        "verification details.",
+                    ],
+                )
+
         status = task_status_from_result(result)
+        if status == "done" and verification is not None and not verification["passed"]:
+            status = None
         if status is not None:
             update_task_status(args.tasks, task_id, status)
 
@@ -738,6 +800,11 @@ def main(argv: list[str] | None = None) -> int:
                 body.insert(
                     3, f"- Forbidden paths: {', '.join(forbidden)}"
                 )
+            if verification is not None and not verification["passed"]:
+                for name in verification["failed_checks"]:
+                    details = verification["checks"][name].get("details") or []
+                    for detail in details[:5]:
+                        body.append(f"- Verification ({name}): {detail}")
             append_log(args.log, "incident", "threshold halt", body)
             print(f"HALT: {'; '.join(outcome['breaches'])}")
             print(f"Phase demoted: {outcome['from_phase']} -> {outcome['to_phase']}")

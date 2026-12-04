@@ -42,6 +42,7 @@ THRESHOLDS = {
     "new_contradiction_halt": 2,
     "promotion_reverify_halt": 3,
     "agent_command": "stub",
+    "verify_iteration": False,
     "protected_paths": [
         "test_codebase_clones/",
         "src/",
@@ -200,6 +201,16 @@ def test_missing_iteration_result_fails_closed():
     )
     assert outcome["action"] == "halt"
     assert outcome["to_phase"] == 2
+
+
+def test_verification_failure_and_mismatch_count_as_breaches():
+    failed = evaluate_result(
+        {"verification_failed": True, "verification_failed_checks": ["citations"]},
+        THRESHOLDS,
+    )
+    assert any("independent verification failed" in breach for breach in failed)
+    mismatched = evaluate_result({"verification_mismatch": True}, THRESHOLDS)
+    assert any("mismatched computed verification" in breach for breach in mismatched)
 
 
 def test_blocking_questions_parser_ignores_none():

@@ -28,5 +28,5 @@ bootstrap:
 # scripts/regen_target_graph.sh on every regeneration.
 provenance:
   target_repo: test_codebase_clones/LANLGeoMag
-  target_commit: f9a6df2ebcf5704ed52ab3e9f43142e93975b87a
-  last_bootstrap: "2026-12-04"
+target_commit: d9c18d61398ad7b000dd86b3176121e7430610d6
+last_bootstrap: "2026-12-04"
