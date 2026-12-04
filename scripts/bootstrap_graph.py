@@ -72,12 +72,15 @@ def est_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
-def _node(path: str, name: str, kind: str, layer: str, snippet: str, depth: int) -> dict:
+def _node(
+    path: str, name: str, kind: str, layer: str, snippet: str, depth: int, line: int = 0
+) -> dict:
     return {
         "id": f"{path}::{name}",
         "layer": layer,
         "kind": kind,
         "file": path,
+        "line": line,
         "domain": "target",
         "token_cost": est_tokens(snippet),
         "summary": snippet.splitlines()[0].strip()[:100],
@@ -202,6 +205,7 @@ def parse_c(path: str, content: str) -> list[dict]:
                             "code",
                             raw_line,
                             path.count("/"),
+                            line_number + 1,
                         ),
                     )
             else:
@@ -219,6 +223,7 @@ def parse_c(path: str, content: str) -> list[dict]:
                                 "code",
                                 raw_line,
                                 path.count("/"),
+                                line_number + 1,
                             ),
                         )
                 elif aggregate and "(" not in stripped:
@@ -232,6 +237,7 @@ def parse_c(path: str, content: str) -> list[dict]:
                             "code",
                             raw_line,
                             path.count("/"),
+                            line_number + 1,
                         ),
                     )
                 else:
@@ -248,7 +254,15 @@ def parse_c(path: str, content: str) -> list[dict]:
                                     break
                         _add(
                             nodes_by_id,
-                            _node(path, name, kind, "code", raw_line, path.count("/")),
+                            _node(
+                                path,
+                                name,
+                                kind,
+                                "code",
+                                raw_line,
+                                path.count("/"),
+                                line_number + 1,
+                            ),
                         )
 
         depth += cleaned.count("{") - cleaned.count("}")
@@ -262,16 +276,17 @@ def parse_python(path: str, content: str) -> list[dict]:
     for match in PY_DEF_RE.finditer(content):
         kind, name = match.groups()
         snippet = content[match.start() : match.start() + 400]
+        line = content.count("\n", 0, match.start()) + 1
         _add(
             nodes_by_id,
-            _node(path, name, kind, "code", snippet, path.count("/")),
+            _node(path, name, kind, "code", snippet, path.count("/"), line),
         )
     return list(nodes_by_id.values())
 
 
 def parse_fortran(path: str, content: str) -> list[dict]:
     nodes_by_id: dict[str, dict] = {}
-    for line in content.splitlines():
+    for line_number, line in enumerate(content.splitlines(), start=1):
         if line[:1] in {"c", "C", "*"}:
             continue
         match = FORTRAN_DECL_RE.match(line)
@@ -280,7 +295,7 @@ def parse_fortran(path: str, content: str) -> list[dict]:
         kind, name = match.groups()
         _add(
             nodes_by_id,
-            _node(path, name, kind.lower(), "code", line, path.count("/")),
+            _node(path, name, kind.lower(), "code", line, path.count("/"), line_number),
         )
     return list(nodes_by_id.values())
 
@@ -290,9 +305,10 @@ def parse_markdown(path: str, content: str) -> list[dict]:
     for match in MD_HEADER_RE.finditer(content):
         level, title = match.groups()
         title = title.strip()
+        line = content.count("\n", 0, match.start()) + 1
         _add(
             nodes_by_id,
-            _node(path, title, f"h{len(level)}", "doc", title, path.count("/")),
+            _node(path, title, f"h{len(level)}", "doc", title, path.count("/"), line),
         )
     return list(nodes_by_id.values())
 
@@ -334,6 +350,7 @@ def to_yaml(nodes: list[dict]) -> str:
         lines.append(f"  layer: {json.dumps(node['layer'])}")
         lines.append(f"  kind: {json.dumps(node['kind'])}")
         lines.append(f"  file: {json.dumps(node['file'])}")
+        lines.append(f"  line: {node.get('line', 0)}")
         lines.append(f"  domain: {json.dumps(node['domain'])}")
         lines.append(f"  token_cost: {node['token_cost']}")
         lines.append(f"  summary: {json.dumps(node['summary'])}")
