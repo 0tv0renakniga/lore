@@ -130,10 +130,13 @@ Compare generated nodes against the existing graph.
 - Remove obsolete generated nodes only when their source path no longer
   exists in the current repository/dump.
 
-After review, write the merged result to:
+After review, write the generated nodes to the generated layer and run the
+safe merge (which never rewrites `graph/nodes.yaml` or `graph/edges.yaml`):
 
-```text
-graph/nodes.yaml
+```bash
+python scripts/bootstrap_graph.py <content-dump-path> -o /tmp/opencode/staging_nodes.yaml
+python scripts/merge_graph_nodes.py --source /tmp/opencode/staging_nodes.yaml
+python scripts/validate_graph.py
 ```
 ### 5. Add Only Coarse Structural Edges
 

@@ -43,7 +43,8 @@ If verification succeeds:
   create one). The convention file must follow the front-matter schema in
   `wiki/SCHEMA.md`;
 - Add or update the graph node/edge: kind `convention` or `skill` gets a node
-  with `id: c-<filename>`, `layer: code`, and triggers from the observation;
+  with `id: c-<filename>`, `layer: conventions/domain`, `domain: harness`, and
+  triggers from the observation;
 - Run the checkpoint skill and tag `checkpoint/promote-<YYYYMMDD-HHMM>`.
 
 ### 4. If verification fails
@@ -56,9 +57,10 @@ status `contradicted`, and do **not** promote. Tag with
 
 On successful promotion, add/ensure these nodes exist in `graph/nodes.yaml`:
 
-- Convention node: `id: c-<basename>`, `layer: code`, `kind: convention`,
-  `file: <convention-path>`, `triggers: [observation-id]`, `scope: <scope>`,
-  `status: verified`
-- Skill node (if promoting to skills/): `id: s-<basename>`, `layer: code`,
-  `kind: skill`, with edges from relevant convention nodes.
+- Convention node: `id: c-<basename>`, `layer: conventions/domain`,
+  `domain: harness`, `kind: convention`, `file: <convention-path>`,
+  `triggers: [observation-id]`, `scope: <scope>`, `status: verified`
+- Skill node (if promoting to skills/): `id: s-<basename>`, `layer: skill`,
+  `domain: harness`, `kind: procedure`, with edges from relevant convention
+  nodes.
 

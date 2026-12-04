@@ -135,6 +135,9 @@ git stash push -u -m "pre-rollback <incident-id>"
 ```
 ### 4. Reset to Last Known-Good Tag
 
+`scripts/loop.py` only *prints* this command; it never executes it. A human or
+this skill performs the reset after inspecting the incident.
+
 Only after confirming the intended tag:
 
 ```bash

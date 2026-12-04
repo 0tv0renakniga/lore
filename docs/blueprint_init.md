@@ -151,8 +151,9 @@ I built and tested this script against a sample digest — it correctly partitio
 
 ```
 Usage:
-  gitingest /path/to/repo -o digest.txt
-  python bootstrap_graph.py digest.txt -o graph/nodes.yaml
+  python utils/qad_gitingest.py --content --scope-file graph/pilot_scope.yaml --root <repo> -o /tmp/opencode/digest.txt
+  python scripts/bootstrap_graph.py /tmp/opencode/digest.txt -o /tmp/opencode/staging_nodes.yaml
+  python scripts/merge_graph_nodes.py --source /tmp/opencode/staging_nodes.yaml
 ```
 
 Sample output on a toy checkout module (verified working):

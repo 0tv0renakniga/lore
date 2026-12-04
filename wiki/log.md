@@ -221,7 +221,7 @@ The current phase is defined by the most recent `phase` event below.
 - Tests: 7/7 passing (schema checker accepts valid, rejects invalid)
 - Checkpoint tag: checkpoint/step4
 - Follow-up:
-  - Step 5: safe graph merge (blocked on D1/D2/D3)
+  - Step 5: safe graph merge (decisions later resolved in `docs/decisions.md`)
 ```
 
 ## Baseline

@@ -397,6 +397,7 @@ def main(argv: list[str] | None = None) -> int:
                 ],
             )
             print(f"PHASE PROMOTED: {outcome['from_phase']} -> {outcome['to_phase']}")
+            phase = outcome["to_phase"]
 
         if not create_checkpoint(iteration):
             save_yaml(args.state, state)

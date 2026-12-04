@@ -3,7 +3,8 @@
 This template defines the full-content dump format consumed by:
 
 ```bash
-python scripts/bootstrap_graph.py <content-dump-path> -o graph/nodes.yaml
+python scripts/bootstrap_graph.py <content-dump-path> -o /tmp/opencode/staging_nodes.yaml
+python scripts/merge_graph_nodes.py --source /tmp/opencode/staging_nodes.yaml
 ```
 This format is separate from `utils/qad_gitingest.py`, which produces a
 tree-only digest for human review.
